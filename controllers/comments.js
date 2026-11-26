@@ -92,10 +92,12 @@ export async function queryCommentsByUserWithPagination({
     userID,
     page = 1,
     pageSize = 5,
+    sort = 'newest',
 } = {}) {
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
+    const sortDirection = sort === 'oldest' ? 'asc' : 'desc';
 
     const [comments] = await db.query(
         `
@@ -104,7 +106,7 @@ export async function queryCommentsByUserWithPagination({
         left join posts p on p.id = c.postID
         left join users u on u.id = c.userID
         where c.userID = ?
-        order by c.createdAt desc
+        order by c.createdAt ${sortDirection}, c.id ${sortDirection}
         limit ? offset ?
         `,
         [userID, pageSize, offset]

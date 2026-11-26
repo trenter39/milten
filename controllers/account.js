@@ -1,6 +1,5 @@
 import db from '../config/db.js';
 import bcrypt from 'bcryptjs';
-import { queryCommentsByUserWithPagination } from './comments.js';
 import { clearAuthCookie, createAuthToken, setAuthCookie } from './auth.js';
 import {
     ok,
@@ -17,7 +16,6 @@ import {
     validateEmail,
     validatePassword,
 } from '../utils/fieldValidator.js';
-import { richTextToPlainText } from '../utils/sanitizeRichText.js';
 
 async function getUserData(userID) {
     const [rows] = await db.query(
@@ -66,22 +64,11 @@ export async function renderAccount(req, res) {
         const profile = await getUserData(userID);
         if (!profile) return notFound(res, 'User not found');
 
-        const commentsResult = await queryCommentsByUserWithPagination({
-            userID,
-            page: req.query.comments_page,
-            pageSize: req.query.pageSize,
-        });
-
         let users = [];
         const isAdmin = profile.role === 'admin';
         if (isAdmin) {
             users = await getUsersData();
         }
-
-        const formattedComments = commentsResult.comments.map((comment) => ({
-            ...comment,
-            preview: richTextToPlainText(comment.content).slice(0, 150),
-        }));
 
         res.render('account', {
             title: 'Account - Milten',
@@ -90,8 +77,6 @@ export async function renderAccount(req, res) {
             isAdmin,
             user: req.user || null,
             profile,
-            comments: formattedComments,
-            pagination: commentsResult,
             users,
         });
     } catch (err) {

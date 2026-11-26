@@ -19,58 +19,114 @@
     </div>
 </section>
 
-<h2 class='page-header'>Your Comments</h2>
-
-{{#if comments.length}}
-<div class='comments-list'>
-    {{#each comments}}
-    <div class='comment-row'>
-        <a class='comment-post-title' href='/post/{{ this.postID }}'>
-            {{ this.postTitle }}
-        </a>
-        <div class='comment-preview'>{{ this.preview }}</div>
-        <div class='comment-time' data-time='{{ this.createdAt }}'>
-            {{formatDate this.createdAt}}
+<section id='account-activity' data-user-id='{{ profile.id }}'>
+    <div class='account-activity-toolbar'>
+        <div class='activity-tabs' role='tablist' aria-label='Your activity'>
+            <button
+                id='activity-tab-likes'
+                class='activity-tab'
+                type='button'
+                role='tab'
+                aria-controls='account-activity-panel'
+                aria-selected='false'
+                data-activity-tab='likes'
+            >
+                Likes
+            </button>
+            <button
+                id='activity-tab-comments'
+                class='activity-tab'
+                type='button'
+                role='tab'
+                aria-controls='account-activity-panel'
+                aria-selected='true'
+                data-activity-tab='comments'
+            >
+                Comments
+            </button>
+            <button
+                id='activity-tab-bookmarks'
+                class='activity-tab'
+                type='button'
+                role='tab'
+                aria-controls='account-activity-panel'
+                aria-selected='false'
+                data-activity-tab='bookmarks'
+            >
+                Bookmarks
+            </button>
+        </div>
+        <div class='activity-sort-label'>
+            <span>Sort by:</span>
+            <div class='activity-sort-control'>
+                <button
+                    id='account-activity-sort-trigger'
+                    class='activity-sort-trigger'
+                    type='button'
+                    aria-label='Sort activity'
+                    aria-haspopup='menu'
+                    aria-expanded='false'
+                    aria-controls='account-activity-sort-options'
+                >
+                    <span id='account-activity-sort-label'>Newest</span>
+                    <span class='activity-sort-chevron' aria-hidden='true'></span>
+                </button>
+                <div
+                    id='account-activity-sort-options'
+                    class='activity-sort-options'
+                    role='menu'
+                    aria-label='Sort order'
+                    hidden
+                >
+                    <button
+                        class='activity-sort-option'
+                        type='button'
+                        role='menuitemradio'
+                        aria-checked='true'
+                        data-sort-option='newest'
+                    >
+                        Newest
+                    </button>
+                    <button
+                        class='activity-sort-option'
+                        type='button'
+                        role='menuitemradio'
+                        aria-checked='false'
+                        data-sort-option='oldest'
+                    >
+                        Oldest
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
-    {{/each}}
-</div>
-{{else}}
-<p class='no-comments-profile'>You haven't written any comments yet.</p>
-{{/if}}
+    <div
+        id='account-activity-panel'
+        role='tabpanel'
+        aria-labelledby='activity-tab-comments'
+        tabindex='0'
+    >
+        <p id='account-activity-status' class='activity-status' role='status'>
+            Loading activity...
+        </p>
+        <div id='account-activity-list' class='comments-list' aria-live='polite'></div>
+        <nav
+            id='account-activity-pagination'
+            class='activity-pagination'
+            aria-label='Activity pages'
+            hidden
+        ></nav>
+    </div>
+</section>
 
-{{#if pagination}}
-{{#if (gt pagination.totalPages 1)}}
-<div id='pagination' style="margin-top: 0;">
-    {{#if (gt pagination.page 1)}}
-    <a class='pagination-link' href='/account?comments_page={{subtract pagination.page 1}}'>Previous</a>
-    {{/if}}
+<h2 class='page-header account-settings-heading'>Settings</h2>
 
-    {{#each (paginationPages pagination.page pagination.totalPages)}}
-    {{#if (eq this '...')}}
-    <span class='pagination-ellipsis'>{{ this }}</span>
-    {{else}}
-    {{#if (eq this ../pagination.page)}}
-    <span class='pagination-current'>{{ this }}</span>
-    {{else}}
-    <a class='pagination-link' href='/account?comments_page={{ this }}'>
-        {{ this }}
-    </a>
-    {{/if}}
-    {{/if}}
-    {{/each}}
-
-    {{#if (lt pagination.page pagination.totalPages)}}
-    <a class='pagination-link' href='/account?comments_page={{add pagination.page 1}}'>Next</a>
-    {{/if}}
-</div>
-{{/if}}
-{{/if}}
-
-<h2 class='page-header' style='padding-top: 20px; border-top: 1px solid var(--border-light);'>Settings</h2>
-
-<section class='profile-card account-actions' data-first-name='{{ profile.firstName }}'
-    data-last-name='{{ profile.lastName }}' data-email='{{ profile.email }}'>
+<section
+    class='profile-card account-actions'
+    data-first-name='{{ profile.firstName }}'
+    data-last-name='{{ profile.lastName }}'
+    data-email='{{ profile.email }}'
+>
     <div class='account-action-row'>
         <div>
             <h3>Edit profile</h3>
@@ -102,14 +158,21 @@
 </section>
 
 <div id='account-modal' class='modal-confirm-overlay' style='display: none;'>
-    <div class='modal-confirm-window' role='dialog' aria-modal='true' aria-labelledby='account-modal-title'>
+    <div
+        class='modal-confirm-window'
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby='account-modal-title'
+    >
         <h2 id='account-modal-title' class='modal-confirm-title'></h2>
         <p id='account-modal-desc' class='modal-confirm-desc'></p>
         <div id='account-modal-body'></div>
         <p id='account-modal-error' class='form-error' role='alert'></p>
         <div class='modal-confirm-actions'>
             <button id='account-modal-cancel' class='modal-cancel-btn' type='button'>Cancel</button>
-            <button id='account-modal-confirm' class='modal-delete-btn' type='button'>Confirm</button>
+            <button id='account-modal-confirm' class='modal-delete-btn' type='button'>
+                Confirm
+            </button>
         </div>
     </div>
 </div>

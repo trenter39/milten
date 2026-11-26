@@ -27,6 +27,246 @@ const profileData = {
     email: accountActions.dataset.email,
 };
 
+const accountActivity = document.getElementById('account-activity');
+if (accountActivity) {
+    const userID = accountActivity.dataset.userId;
+    const tabs = Array.from(accountActivity.querySelectorAll('[data-activity-tab]'));
+    const sortControl = accountActivity.querySelector('.activity-sort-control');
+    const sortTrigger = document.getElementById('account-activity-sort-trigger');
+    const sortLabel = document.getElementById('account-activity-sort-label');
+    const sortOptions = document.getElementById('account-activity-sort-options');
+    const sortOptionButtons = Array.from(sortOptions.querySelectorAll('[data-sort-option]'));
+    const panel = document.getElementById('account-activity-panel');
+    const status = document.getElementById('account-activity-status');
+    const list = document.getElementById('account-activity-list');
+    const pagination = document.getElementById('account-activity-pagination');
+    const activityConfig = {
+        likes: { path: `/api/users/${userID}/likes`, listKey: 'likes', pageKey: 'likes_page' },
+        comments: { path: `/api/users/${userID}`, listKey: 'comments', pageKey: 'comments_page' },
+        bookmarks: {
+            path: `/api/users/${userID}/bookmarks`,
+            listKey: 'bookmarks',
+            pageKey: 'bookmarks_page',
+        },
+    };
+    let activeTab = 'comments';
+    let activePage = 1;
+    let activeSort = 'newest';
+    let requestSequence = 0;
+
+    function setSortMenuOpen(isOpen) {
+        sortTrigger.setAttribute('aria-expanded', String(isOpen));
+        sortOptions.hidden = !isOpen;
+    }
+
+    function renderActivityItem(item) {
+        const card = document.createElement('article');
+        card.className = 'comment-row';
+
+        const title = document.createElement('a');
+        title.className = 'comment-post-title';
+        title.href = `/post/${encodeURIComponent(item.postID)}`;
+        title.textContent = item.postTitle;
+        const header = document.createElement('div');
+        header.className = 'comment-post-header';
+        header.append(title);
+
+        const issuedAt = activeTab === 'comments' ? item.createdAt : item.issuedAt;
+        const time = document.createElement('div');
+        time.className = 'comment-time';
+        time.dataset.time = issuedAt;
+        time.textContent = formatDate(issuedAt);
+        header.append(time);
+
+        if (activeTab === 'comments') {
+            const preview = document.createElement('div');
+            preview.className = 'comment-preview';
+            preview.textContent = "- '" + item.preview + "'";
+            card.append(preview);
+        }
+
+        card.append(header);
+        return card;
+    }
+
+    function createPageButton(label, page, { current = false } = {}) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = current ? 'pagination-current' : 'pagination-link';
+        button.textContent = label;
+        button.disabled = current;
+        if (current) button.setAttribute('aria-current', 'page');
+        if (!current) button.dataset.page = String(page);
+        return button;
+    }
+
+    function renderPagination(page, totalPages) {
+        pagination.replaceChildren();
+        pagination.hidden = totalPages <= 1;
+        if (totalPages <= 1) return;
+
+        if (page > 1) pagination.append(createPageButton('Previous', page - 1));
+        let pages;
+        if (totalPages <= 7) {
+            pages = Array.from({ length: totalPages }, (_, index) => index + 1);
+        } else if (page <= 3) {
+            pages = [1, 2, 3, 4, '...', totalPages];
+        } else if (page >= totalPages - 2) {
+            pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+        } else {
+            pages = [1, '...', page - 1, page, page + 1, '...', totalPages];
+        }
+
+        for (const value of pages) {
+            if (value === '...') {
+                const ellipsis = document.createElement('span');
+                ellipsis.className = 'pagination-ellipsis';
+                ellipsis.textContent = value;
+                pagination.append(ellipsis);
+            } else {
+                pagination.append(
+                    createPageButton(String(value), value, { current: value === page })
+                );
+            }
+        }
+        if (page < totalPages) pagination.append(createPageButton('Next', page + 1));
+    }
+
+    async function loadActivity() {
+        const requestID = ++requestSequence;
+        const config = activityConfig[activeTab];
+        const query = new URLSearchParams({
+            [config.pageKey]: String(activePage),
+            pageSize: '5',
+            sort: activeSort,
+        });
+
+        status.hidden = false;
+        status.setAttribute('role', 'status');
+        status.textContent = 'Loading activity...';
+        list.replaceChildren();
+        pagination.hidden = true;
+
+        try {
+            const response = await fetch(`${config.path}?${query}`);
+            if (!response.ok) {
+                throw new Error(await getErrorMessage(response, 'Could not load activity.'));
+            }
+            const data = await response.json();
+            if (requestID !== requestSequence) return;
+
+            if (!data || typeof data !== 'object') {
+                throw new Error('The activity response was incomplete.');
+            }
+            const items = data[config.listKey];
+            const pageInfo = data.pagination;
+            if (
+                !Array.isArray(items) ||
+                !pageInfo ||
+                !Number.isInteger(pageInfo.page) ||
+                pageInfo.page < 1 ||
+                !Number.isInteger(pageInfo.totalPages) ||
+                pageInfo.totalPages < 1 ||
+                items.some(
+                    (item) =>
+                        !item ||
+                        item.postID === undefined ||
+                        item.postID === null ||
+                        typeof item.postTitle !== 'string' ||
+                        typeof (activeTab === 'comments' ? item.createdAt : item.issuedAt) !==
+                            'string' ||
+                        (activeTab === 'comments' && typeof item.preview !== 'string')
+                )
+            ) {
+                throw new Error('The activity response was incomplete.');
+            }
+
+            status.hidden = true;
+            if (items.length) {
+                for (const item of items) list.append(renderActivityItem(item));
+            } else {
+                const emptyMessage = document.createElement('p');
+                emptyMessage.className = 'no-comments-profile';
+                emptyMessage.textContent = {
+                    likes: "You haven't liked any posts yet.",
+                    comments: "You haven't written any comments yet.",
+                    bookmarks: "You haven't bookmarked any posts yet.",
+                }[activeTab];
+                list.append(emptyMessage);
+            }
+            panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
+            renderPagination(pageInfo.page, pageInfo.totalPages);
+        } catch (err) {
+            if (requestID !== requestSequence) return;
+            console.error(err);
+            status.hidden = false;
+            status.setAttribute('role', 'alert');
+            status.textContent = err instanceof Error ? err.message : 'Could not load activity.';
+        }
+    }
+
+    for (const tab of tabs) {
+        tab.addEventListener('click', () => {
+            activeTab = tab.dataset.activityTab;
+            activePage = 1;
+            for (const activityTab of tabs) {
+                activityTab.setAttribute(
+                    'aria-selected',
+                    String(activityTab.dataset.activityTab === activeTab)
+                );
+            }
+            panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
+            loadActivity();
+        });
+    }
+
+    sortTrigger.addEventListener('click', () => {
+        setSortMenuOpen(sortOptions.hidden);
+    });
+
+    sortOptions.addEventListener('click', (event) => {
+        const option = event.target.closest('[data-sort-option]');
+        if (!option) return;
+
+        const nextSort = option.dataset.sortOption;
+        sortLabel.textContent = option.textContent.trim();
+        for (const sortOption of sortOptionButtons) {
+            sortOption.setAttribute(
+                'aria-checked',
+                String(sortOption.dataset.sortOption === nextSort)
+            );
+        }
+        setSortMenuOpen(false);
+        sortTrigger.focus();
+
+        if (nextSort !== activeSort) {
+            activeSort = nextSort;
+            activePage = 1;
+            loadActivity();
+        }
+    });
+
+    sortControl.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !sortOptions.hidden) {
+            setSortMenuOpen(false);
+            sortTrigger.focus();
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!sortControl.contains(event.target)) setSortMenuOpen(false);
+    });
+
+    pagination.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-page]');
+        if (!button) return;
+        activePage = Number(button.dataset.page);
+        loadActivity();
+    });
+
+    loadActivity();
+}
+
 const accountModal = document.getElementById('account-modal');
 const accountModalTitle = document.getElementById('account-modal-title');
 const accountModalDesc = document.getElementById('account-modal-desc');
@@ -92,7 +332,10 @@ document.getElementById('account-edit-profile').addEventListener('click', () => 
                 body: JSON.stringify({ firstName, lastName, email }),
             });
             if (!response.ok) {
-                setFormError(accountModalError, await getErrorMessage(response, 'Profile update failed.'));
+                setFormError(
+                    accountModalError,
+                    await getErrorMessage(response, 'Profile update failed.')
+                );
                 return;
             }
             window.location.reload();
@@ -120,7 +363,10 @@ document.getElementById('account-change-password').addEventListener('click', () 
                 body: JSON.stringify({ previousPassword, password }),
             });
             if (!response.ok) {
-                setFormError(accountModalError, await getErrorMessage(response, 'Password update failed.'));
+                setFormError(
+                    accountModalError,
+                    await getErrorMessage(response, 'Password update failed.')
+                );
                 return;
             }
             closeAccountModal();
@@ -153,7 +399,9 @@ if (deleteBtn) {
                 <input id="modal-delete-password" type="password" required>
             `,
             action: async () => {
-                const previousPassword = document.getElementById('modal-delete-password').value.trim();
+                const previousPassword = document
+                    .getElementById('modal-delete-password')
+                    .value.trim();
                 if (!previousPassword) {
                     setFormError(accountModalError, 'Current password is required.');
                     return;
@@ -164,7 +412,10 @@ if (deleteBtn) {
                     body: JSON.stringify({ previousPassword }),
                 });
                 if (!response.ok) {
-                    setFormError(accountModalError, await getErrorMessage(response, 'Account deletion failed.'));
+                    setFormError(
+                        accountModalError,
+                        await getErrorMessage(response, 'Account deletion failed.')
+                    );
                     return;
                 }
                 window.location.href = '/';

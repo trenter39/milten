@@ -27,10 +27,12 @@ export async function queryBookmarksByUserWithPagination({
     userID,
     page = 1,
     pageSize = 10,
+    sort = 'oldest',
 } = {}) {
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
+    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
 
     const [bookmarks] = await db.query(
         `
@@ -38,7 +40,7 @@ export async function queryBookmarksByUserWithPagination({
         from bookmarks b
         inner join posts p on p.id = b.postID
         where b.userID = ?
-        order by b.createdAt asc, b.id asc
+        order by b.createdAt ${sortDirection}, b.id ${sortDirection}
         limit ? offset ?
         `,
         [userID, pageSize, offset]
@@ -71,6 +73,7 @@ export async function getBookmarksByUser(req, res) {
             userID,
             page: req.query.bookmarks_page,
             pageSize: req.query.pageSize,
+            sort: req.query.sort,
         });
 
         return ok(res, {

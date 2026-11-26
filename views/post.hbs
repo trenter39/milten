@@ -2,11 +2,11 @@
 <div id='post-meta'>
     <span>{{ post.category }} | {{formatDate post.createdAt}}</span>
 </div>
-<div id='post-content'>{{{post.content}}}</div>
+<div id='post-content'>{{{ post.content }}}</div>
 <div id='interaction-block' aria-label='Post interactions'>
     <button
-        class='interaction-button'
         id='like-button'
+        class='interaction-button'
         type='button'
         aria-pressed='false'
         aria-busy='true'
@@ -16,8 +16,8 @@
         <span></span>
     </button>
     <button
-        class='interaction-button'
         id='bookmark-button'
+        class='interaction-button'
         type='button'
         aria-pressed='false'
         aria-busy='true'
@@ -36,19 +36,15 @@
                 type='button'
                 aria-expanded='false'
                 aria-controls='comment-editor-area'
-            >Send comment</button>
+            >
+                Send comment
+            </button>
             <div id='comment-editor-area' hidden>
                 <div id='comment-editor' aria-label='Comment content'></div>
                 <input type='hidden' name='content' />
                 <div id='comment-editor-actions'>
-                    <button
-                        class='comment-cancel-button'
-                        type='button'
-                    >Cancel</button>
-                    <button
-                        class='comment-save-button'
-                        type='submit'
-                    >Send</button>
+                    <button class='comment-cancel-button' type='button'>Cancel</button>
+                    <button class='comment-save-button' type='submit'>Send</button>
                 </div>
             </div>
         </form>
@@ -73,7 +69,9 @@
                                 <h3>{{ this.author }}</h3>
                             </a>
                         {{else}}
-                            <h3>{{ this.author }}</h3>
+                            <h3>
+                                {{ this.author }}
+                            </h3>
                         {{/if}}
                         <span class='comment-time'>{{formatDate this.createdAt}}</span>
                     </div>
@@ -118,15 +116,21 @@
                     <a
                         class='pagination-link'
                         href='/post/{{ post.id }}?comments_page={{subtract pagination.page 1}}'
-                    >Previous</a>
+                    >
+                        Previous
+                    </a>
                 {{/if}}
 
                 {{#each (paginationPages pagination.page pagination.totalPages)}}
                     {{#if (eq this '...')}}
-                        <span class='pagination-ellipsis'>{{ this }}</span>
+                        <span class='pagination-ellipsis'>
+                            {{ this }}
+                        </span>
                     {{else}}
                         {{#if (eq this ../pagination.page)}}
-                            <span class='pagination-current'>{{ this }}</span>
+                            <span class='pagination-current'>
+                                {{ this }}
+                            </span>
                         {{else}}
                             <a
                                 class='pagination-link'
@@ -142,7 +146,9 @@
                     <a
                         class='pagination-link'
                         href='/post/{{ post.id }}?comments_page={{add pagination.page 1}}'
-                    >Next</a>
+                    >
+                        Next
+                    </a>
                 {{/if}}
             </div>
         {{/if}}

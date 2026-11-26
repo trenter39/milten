@@ -214,6 +214,8 @@ function escapeHtml(text) {
 function editComment(block) {
     const commentId = block.dataset.commentId;
     const contentEl = block.querySelector('.comment-content');
+    const menuButton = block.querySelector('.menu-button');
+    const menuButtonWasHidden = menuButton?.hidden;
     const originalContent = contentEl.innerHTML;
 
     const formWrap = document.createElement('div');
@@ -246,6 +248,7 @@ function editComment(block) {
     function cleanup() {
         formWrap.remove();
         contentEl.style.display = '';
+        if (menuButton) menuButton.hidden = menuButtonWasHidden;
     }
 
     saveBtn.addEventListener('click', async () => {
@@ -287,6 +290,7 @@ function editComment(block) {
     actions.append(cancelBtn, saveBtn);
     formWrap.append(actions);
     contentEl.style.display = 'none';
+    if (menuButton) menuButton.hidden = true;
     contentEl.after(formWrap);
 }
 

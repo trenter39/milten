@@ -27,10 +27,12 @@ export async function queryLikesByUserWithPagination({
     userID,
     page = 1,
     pageSize = 10,
+    sort = 'oldest',
 } = {}) {
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
+    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
 
     const [likes] = await db.query(
         `
@@ -38,7 +40,7 @@ export async function queryLikesByUserWithPagination({
         from likes l
         inner join posts p on p.id = l.postID
         where l.userID = ?
-        order by l.createdAt asc, l.id asc
+        order by l.createdAt ${sortDirection}, l.id ${sortDirection}
         limit ? offset ?
         `,
         [userID, pageSize, offset]
@@ -71,6 +73,7 @@ export async function getLikesByUser(req, res) {
             userID,
             page: req.query.likes_page,
             pageSize: req.query.pageSize,
+            sort: req.query.sort,
         });
 
         return ok(res, {

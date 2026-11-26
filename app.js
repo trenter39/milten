@@ -104,6 +104,13 @@ function validateApiInput(req, res, next) {
     const query = { ...req.query };
     const path = req.path;
 
+    if (Array.isArray(query.sort)) {
+        return res.status(400).json({ error: 'sort must be a single value' });
+    }
+    if (query.sort !== undefined && !['newest', 'oldest'].includes(query.sort)) {
+        return res.status(400).json({ error: 'sort must be newest or oldest' });
+    }
+
     for (const name of ['term', 'q']) {
         const value = query[name];
         if (Array.isArray(value)) {

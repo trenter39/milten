@@ -35,7 +35,7 @@ async function getPublicProfile(userID) {
     };
 }
 
-async function getProfilePageData(userID, req) {
+async function getProfilePageData(userID, req, sort) {
     const profile = await getPublicProfile(userID);
     if (!profile) return null;
 
@@ -43,6 +43,7 @@ async function getProfilePageData(userID, req) {
         userID,
         page: req.query.comments_page,
         pageSize: req.query.pageSize,
+        sort,
     });
 
     const comments = commentsResult.comments.map((comment) => ({
@@ -58,7 +59,7 @@ export async function getProfile(req, res) {
         const userID = parseProfileID(req.params.userID);
         if (!userID) return badRequest(res, 'Invalid user ID');
 
-        const profileData = await getProfilePageData(userID, req);
+        const profileData = await getProfilePageData(userID, req, req.query.sort);
         if (!profileData) return notFound(res, 'User not found');
 
         return ok(res, {
