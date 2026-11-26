@@ -6,7 +6,7 @@
         {{#if isAuthenticated}}
             <a id='user-account' href='/account'>Account</a>
             {{#if isAdmin}}
-                <a id='create-post-button' href='/new'>Create post</a>
+                <a id='create-post-button' class='create-post-button' href='/new'>Create post</a>
             {{/if}}
         {{else}}
             <div class='auth-buttons'>

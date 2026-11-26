@@ -39,7 +39,7 @@ if (accountActivity) {
     const panel = document.getElementById('account-activity-panel');
     const status = document.getElementById('account-activity-status');
     const list = document.getElementById('account-activity-list');
-    const pagination = document.getElementById('account-activity-pagination');
+    const showMoreButton = document.getElementById('account-activity-show-more');
     const activityConfig = {
         likes: { path: `/api/users/${userID}/likes`, listKey: 'likes', pageKey: 'likes_page' },
         comments: { path: `/api/users/${userID}`, listKey: 'comments', pageKey: 'comments_page' },
@@ -49,10 +49,21 @@ if (accountActivity) {
             pageKey: 'bookmarks_page',
         },
     };
-    let activeTab = 'comments';
-    let activePage = 1;
+    const activityIconNames = { likes: 'heart', comments: 'comment', bookmarks: 'bookmark' };
+    let activeTab = 'likes';
+    let activePage = 0;
     let activeSort = 'newest';
     let requestSequence = 0;
+
+    function updateActivityTabs() {
+        for (const tab of tabs) {
+            const isSelected = tab.dataset.activityTab === activeTab;
+            tab.setAttribute('aria-selected', String(isSelected));
+            const icon = tab.querySelector('img');
+            const iconState = isSelected ? 'filled' : 'unfilled';
+            icon.src = `/icons/${activityIconNames[tab.dataset.activityTab]}-${iconState}.svg`;
+        }
+    }
 
     function setSortMenuOpen(isOpen) {
         sortTrigger.setAttribute('aria-expanded', String(isOpen));
@@ -89,63 +100,32 @@ if (accountActivity) {
         return card;
     }
 
-    function createPageButton(label, page, { current = false } = {}) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = current ? 'pagination-current' : 'pagination-link';
-        button.textContent = label;
-        button.disabled = current;
-        if (current) button.setAttribute('aria-current', 'page');
-        if (!current) button.dataset.page = String(page);
-        return button;
-    }
-
-    function renderPagination(page, totalPages) {
-        pagination.replaceChildren();
-        pagination.hidden = totalPages <= 1;
-        if (totalPages <= 1) return;
-
-        if (page > 1) pagination.append(createPageButton('Previous', page - 1));
-        let pages;
-        if (totalPages <= 7) {
-            pages = Array.from({ length: totalPages }, (_, index) => index + 1);
-        } else if (page <= 3) {
-            pages = [1, 2, 3, 4, '...', totalPages];
-        } else if (page >= totalPages - 2) {
-            pages = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-        } else {
-            pages = [1, '...', page - 1, page, page + 1, '...', totalPages];
-        }
-
-        for (const value of pages) {
-            if (value === '...') {
-                const ellipsis = document.createElement('span');
-                ellipsis.className = 'pagination-ellipsis';
-                ellipsis.textContent = value;
-                pagination.append(ellipsis);
-            } else {
-                pagination.append(
-                    createPageButton(String(value), value, { current: value === page })
-                );
-            }
-        }
-        if (page < totalPages) pagination.append(createPageButton('Next', page + 1));
-    }
-
-    async function loadActivity() {
+    async function loadActivity({ append = false } = {}) {
         const requestID = ++requestSequence;
         const config = activityConfig[activeTab];
+        const requestedPage = append ? activePage + 1 : 1;
         const query = new URLSearchParams({
-            [config.pageKey]: String(activePage),
-            pageSize: '5',
+            [config.pageKey]: String(requestedPage),
+            pageSize: '8',
             sort: activeSort,
         });
 
-        status.hidden = false;
         status.setAttribute('role', 'status');
-        status.textContent = 'Loading activity...';
-        list.replaceChildren();
-        pagination.hidden = true;
+        if (append) {
+            status.hidden = true;
+            showMoreButton.disabled = true;
+            showMoreButton.setAttribute('aria-busy', 'true');
+            showMoreButton.textContent = 'Loading...';
+        } else {
+            activePage = 0;
+            status.hidden = false;
+            status.textContent = 'Loading activity...';
+            list.replaceChildren();
+            showMoreButton.hidden = true;
+            showMoreButton.disabled = false;
+            showMoreButton.removeAttribute('aria-busy');
+            showMoreButton.textContent = 'Show more';
+        }
 
         try {
             const response = await fetch(`${config.path}?${query}`);
@@ -184,7 +164,7 @@ if (accountActivity) {
             status.hidden = true;
             if (items.length) {
                 for (const item of items) list.append(renderActivityItem(item));
-            } else {
+            } else if (!append) {
                 const emptyMessage = document.createElement('p');
                 emptyMessage.className = 'no-comments-profile';
                 emptyMessage.textContent = {
@@ -194,27 +174,32 @@ if (accountActivity) {
                 }[activeTab];
                 list.append(emptyMessage);
             }
+            activePage = pageInfo.page;
+            showMoreButton.hidden = !items.length || pageInfo.page >= pageInfo.totalPages;
+            showMoreButton.disabled = false;
+            showMoreButton.removeAttribute('aria-busy');
+            showMoreButton.textContent = 'Show more';
             panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
-            renderPagination(pageInfo.page, pageInfo.totalPages);
         } catch (err) {
             if (requestID !== requestSequence) return;
             console.error(err);
             status.hidden = false;
             status.setAttribute('role', 'alert');
             status.textContent = err instanceof Error ? err.message : 'Could not load activity.';
+            if (append) {
+                showMoreButton.disabled = false;
+                showMoreButton.removeAttribute('aria-busy');
+                showMoreButton.textContent = 'Show more';
+            }
         }
     }
 
+    updateActivityTabs();
     for (const tab of tabs) {
         tab.addEventListener('click', () => {
             activeTab = tab.dataset.activityTab;
-            activePage = 1;
-            for (const activityTab of tabs) {
-                activityTab.setAttribute(
-                    'aria-selected',
-                    String(activityTab.dataset.activityTab === activeTab)
-                );
-            }
+            activePage = 0;
+            updateActivityTabs();
             panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
             loadActivity();
         });
@@ -241,7 +226,7 @@ if (accountActivity) {
 
         if (nextSort !== activeSort) {
             activeSort = nextSort;
-            activePage = 1;
+            activePage = 0;
             loadActivity();
         }
     });
@@ -257,12 +242,7 @@ if (accountActivity) {
         if (!sortControl.contains(event.target)) setSortMenuOpen(false);
     });
 
-    pagination.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-page]');
-        if (!button) return;
-        activePage = Number(button.dataset.page);
-        loadActivity();
-    });
+    showMoreButton.addEventListener('click', () => loadActivity({ append: true }));
 
     loadActivity();
 }

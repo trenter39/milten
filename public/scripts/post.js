@@ -2,6 +2,12 @@ import { formatDate } from './dateFormatter.js';
 
 const section = document.getElementById('comment-section');
 const postId = section.dataset.postId;
+const interactionBlock = document.getElementById('interaction-block');
+const interactionLoginPrompt = document.getElementById('interaction-login-prompt');
+const shareButton = document.getElementById('share-button');
+const shareFeedback = document.getElementById('share-feedback');
+const deletePostButton = document.getElementById('delete-post-button');
+const isAuthenticated = interactionBlock.dataset.authenticated === 'true';
 const form = document.getElementById('comment-form');
 const commentList = section.querySelectorAll('.comment-block');
 let commentEditor;
@@ -29,33 +35,49 @@ function interactionApi(type, options = {}) {
     });
 }
 
-async function setupInteraction(buttonId, type, stateKey, inactiveLabel, activeLabel, inactiveIcon, activeIcon) {
+async function setupInteraction(
+    buttonId,
+    type,
+    stateKey,
+    inactiveAriaLabel,
+    activeAriaLabel,
+    inactiveIcon,
+    activeIcon
+) {
     const button = document.getElementById(buttonId);
     if (!button) return;
-
-    const label = button.querySelector('span');
     const icon = button.querySelector('img');
+
+    if (!isAuthenticated) {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.addEventListener('click', () => {
+            shareFeedback.hidden = true;
+            interactionLoginPrompt.hidden = false;
+        });
+        return;
+    }
+
     let active = false;
+    let available = false;
 
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
-    label.textContent = 'Loading...';
     try {
         const res = await interactionApi(type, { method: 'GET' });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
+            available = true;
             active = Boolean(data[stateKey]);
-            label.textContent = active ? activeLabel : inactiveLabel;
             icon.src = active ? activeIcon : inactiveIcon;
             button.setAttribute('aria-pressed', String(active));
-        } else {
-            label.textContent = 'Unavailable';
+            button.setAttribute('aria-label', active ? activeAriaLabel : inactiveAriaLabel);
         }
     } catch (_) {
-        label.textContent = 'Unavailable';
+        console.error('Hard to fetch the status of interaction');
     } finally {
         button.removeAttribute('aria-busy');
-        button.disabled = label.textContent === 'Unavailable';
+        button.disabled = !available;
     }
 
     button.addEventListener('click', async () => {
@@ -70,9 +92,9 @@ async function setupInteraction(buttonId, type, stateKey, inactiveLabel, activeL
             }
 
             active = !active;
-            label.textContent = active ? activeLabel : inactiveLabel;
             icon.src = active ? activeIcon : inactiveIcon;
             button.setAttribute('aria-pressed', String(active));
+            button.setAttribute('aria-label', active ? activeAriaLabel : inactiveAriaLabel);
         } catch (_) {
             alert(`Failed to update ${type}.`);
         } finally {
@@ -85,8 +107,8 @@ setupInteraction(
     'like-button',
     'likes',
     'liked',
-    'Like',
-    'Liked',
+    'Like post',
+    'Unlike post',
     '/icons/heart-unfilled.svg',
     '/icons/heart-filled.svg'
 );
@@ -94,11 +116,50 @@ setupInteraction(
     'bookmark-button',
     'bookmarks',
     'bookmarked',
-    'Bookmark',
-    'Bookmarked',
+    'Bookmark post',
+    'Remove bookmark',
     '/icons/bookmark-unfilled.svg',
     '/icons/bookmark-filled.svg'
 );
+
+shareButton.addEventListener('click', async () => {
+    interactionLoginPrompt.hidden = true;
+    shareFeedback.hidden = false;
+    try {
+        await navigator.clipboard.writeText(window.location.href);
+        shareFeedback.textContent = 'Link copied to clipboard.';
+    } catch (error) {
+        console.error('Failed to copy post link to clipboard.', error);
+        shareFeedback.textContent =
+            'Unable to copy the link. Please copy it from your browser address bar.';
+    }
+});
+
+if (deletePostButton) {
+    deletePostButton.addEventListener('click', () => {
+        showConfirmationModal({
+            title: 'Delete post?',
+            desc: 'All of its content will be removed. Do you want to delete this?',
+            onConfirm: async () => {
+                try {
+                    const res = await fetch(`/api/posts/${postId}`, {
+                        method: 'DELETE',
+                        credentials: 'include',
+                    });
+                    if (res.ok) {
+                        window.location.href = '/';
+                    } else {
+                        const data = await res.json().catch(() => ({}));
+                        alert(data.error || 'Failed to delete post.');
+                    }
+                } catch (error) {
+                    console.error('Failed to delete post.', error);
+                    alert('Error deleting post.');
+                }
+            },
+        });
+    });
+}
 
 if (form) {
     const trigger = form.querySelector('#comment-trigger');
@@ -294,7 +355,7 @@ function editComment(block) {
     contentEl.after(formWrap);
 }
 
-function deleteComment(block) {
+function showConfirmationModal({ title, desc, onConfirm }) {
     if (!document.getElementById('modal-confirm')) {
         const modal = document.createElement('div');
         modal.id = 'modal-confirm';
@@ -313,35 +374,35 @@ function deleteComment(block) {
         document.body.appendChild(modal);
     }
 
-    function showModal({ title, desc, onDelete }) {
-        const modal = document.getElementById('modal-confirm');
-        modal.querySelector('.modal-confirm-title').textContent = title;
-        modal.querySelector('.modal-confirm-desc').textContent = desc;
-        modal.style.display = 'flex';
-        const cancelBtn = modal.querySelector('.modal-cancel-btn');
-        const deleteBtn = modal.querySelector('.modal-delete-btn');
+    const modal = document.getElementById('modal-confirm');
+    modal.querySelector('.modal-confirm-title').textContent = title;
+    modal.querySelector('.modal-confirm-desc').textContent = desc;
+    modal.style.display = 'flex';
+    const cancelBtn = modal.querySelector('.modal-cancel-btn');
+    const deleteBtn = modal.querySelector('.modal-delete-btn');
 
-        function cleanup() {
-            modal.style.display = 'none';
-            cancelBtn.removeEventListener('click', onCancel);
-            deleteBtn.removeEventListener('click', onDeleteClick);
-        }
-        function onCancel() {
-            cleanup();
-        }
-        async function onDeleteClick() {
-            await onDelete();
-            cleanup();
-        }
-        cancelBtn.addEventListener('click', onCancel);
-        deleteBtn.addEventListener('click', onDeleteClick);
+    function cleanup() {
+        modal.style.display = 'none';
+        cancelBtn.removeEventListener('click', onCancel);
+        deleteBtn.removeEventListener('click', onConfirmClick);
     }
+    function onCancel() {
+        cleanup();
+    }
+    async function onConfirmClick() {
+        await onConfirm();
+        cleanup();
+    }
+    cancelBtn.addEventListener('click', onCancel);
+    deleteBtn.addEventListener('click', onConfirmClick);
+}
 
+function deleteComment(block) {
     const commentId = block.dataset.commentId;
-    showModal({
+    showConfirmationModal({
         title: 'Delete comment?',
         desc: 'All of its content will be removed. Do you want to delete this?',
-        onDelete: async () => {
+        onConfirm: async () => {
             try {
                 const res = await api(`/${commentId}`, { method: 'DELETE' });
                 if (res.ok) {

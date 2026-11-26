@@ -90,6 +90,58 @@ export async function getBookmarksByUser(req, res) {
     }
 }
 
+export async function queryBookmarksByPostWithPagination({
+    postID,
+    page = 1,
+    pageSize = 10,
+    sort = 'oldest',
+} = {}) {
+    page = Math.max(1, parseInt(page) || 1);
+    pageSize = Math.max(1, parseInt(pageSize) || 10);
+    const offset = (page - 1) * pageSize;
+    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
+
+    const [bookmarks] = await db.query(
+        `
+        select b.postID, p.title as postTitle, b.createdAt as issuedAt
+        from bookmarks b
+        inner join posts p on p.id = b.postID
+        where b.postID = ?
+        order by b.createdAt ${sortDirection}, b.id ${sortDirection}
+        limit ? offset ?
+        `,
+        [postID, pageSize, offset]
+    );
+
+    const [countResult] = await db.query(
+        'select count(*) as total from bookmarks where postID = ?',
+        [postID]
+    );
+    const totalCount = countResult[0].total;
+
+    return {
+        bookmarks,
+        totalCount,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
+    };
+}
+
+export async function getBookmarksByPost(req, res) {
+    try {
+        const postID = validateID(req.params.postID);
+        if (!postID) return badRequest(res, 'Invalid post ID');
+
+        const [posts] = await db.query('select 1 from posts where id = ?', [postID]);
+        if (!posts.length) return notFound(res, 'Post not found');
+
+        const result = await queryBookmarksByPostWithPagination({});
+    } catch (err) {
+        return internalServerError(res, err);
+    }
+}
+
 export async function bookmarkPost(req, res) {
     try {
         const postID = await getValidatedPostID(req, res);
@@ -112,10 +164,10 @@ export async function getBookmarkStatus(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        const [rows] = await db.query(
-            'select 1 from bookmarks where postID = ? and userID = ?',
-            [postID, req.user.id]
-        );
+        const [rows] = await db.query('select 1 from bookmarks where postID = ? and userID = ?', [
+            postID,
+            req.user.id,
+        ]);
 
         return ok(res, { bookmarked: rows.length > 0 });
     } catch (err) {

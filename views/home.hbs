@@ -2,112 +2,140 @@
 <div id='post-filter'>
     <form id='search-form' action='/search' method='GET'>
         <input id='search-input' type='text' name='q' placeholder='Search' value='{{ query }}' />
-        <button id='search-button' type='submit'>Search</button>
+        <button id='search-button' type='submit' aria-label='Search'>
+            <img src='/icons/search.svg' alt='' aria-hidden='true' />
+        </button>
         {{#if isSearch}}
-        <a id='clear-search-link' href='/'>Clear</a>
+            <a id='clear-search-link' href='/' aria-label='Clear search'>
+                <img src='/icons/x.svg' alt='' aria-hidden='true' />
+            </a>
         {{/if}}
     </form>
 </div>
 
 {{#if isSearch}}
-{{#if query}}
-{{#if (gt pagination.totalCount 0)}}
-<div style='text-align: left; margin-bottom: 10px;'>
-    <p>
-        Showing
-        {{ pagination.totalCount }}
-        result
-        {{#if (ne pagination.totalCount 1)}}
-        s
+    {{#if query}}
+        {{#if (gt pagination.totalCount 0)}}
+            <div style='text-align: left; margin-bottom: 10px;'>
+                <p>Showing {{ pagination.totalCount }} results for {{ query }}</p>
+            </div>
         {{/if}}
-        for "
-        {{ query }} "
-    </p>
-</div>
-{{/if}}
-{{/if}}
+    {{/if}}
 {{/if}}
 
 <div id='post-list'>
     {{#if posts}}
-    {{#each posts}}
-    <div class='post' data-date='{{formatDateData this.createdAt}}'>
-        <a class='post-link' href='/post/{{ this.id }}'>
-            <h2 class='post-title'>{{ truncateTitle this.title }}</h2>
-            <span class='post-date'>{{formatDate this.createdAt}}</span>
-        </a>
-        {{#if ../isAdmin}}
-        <div class='menu-wrapper'>
-            <button class='menu-button' aria-label='Post options'>⋯</button>
-            <div class='menu' role='menu'>
-                <a href='/update/{{ this.id }}' role='menuitem'>Edit</a>
-                <button class='menu-delete delete-button' data-id='{{ this.id }}' role='menuitem'>
-                    Delete
-                </button>
+        {{#each posts}}
+            <div class='post' data-date='{{formatDateData this.createdAt}}'>
+                <a class='post-link' href='/post/{{ this.id }}'>
+                    <h2 class='post-title'>{{truncateTitle this.title}}</h2>
+                    <span class='post-date'>{{formatDate this.createdAt}}</span>
+                </a>
+                {{#if ../isAdmin}}
+                    <div class='menu-wrapper'>
+                        <button class='menu-button' aria-label='Post options'>⋯</button>
+                        <div class='menu' role='menu'>
+                            <a href='/update/{{ this.id }}' role='menuitem'>Edit</a>
+                            <button
+                                class='menu-delete delete-button'
+                                data-id='{{ this.id }}'
+                                role='menuitem'
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                {{/if}}
             </div>
-        </div>
-        {{/if}}
-    </div>
-    {{/each}}
+        {{/each}}
     {{else}}
-    <div id='no-results' style='text-align: left; font-size: 18px;'>
-        <span id='result-text'>
-            {{#if isSearch}}
-            No posts found for "{{ query }}"!
-            {{else}}
-            No posts found!
-            {{/if}}
-        </span>
-    </div>
+        <div id='no-results' style='text-align: left; font-size: 18px;'>
+            <span id='result-text'>
+                {{#if isSearch}}
+                    No posts found for "{{ query }}"!
+                {{else}}
+                    No posts found!
+                {{/if}}
+            </span>
+        </div>
     {{/if}}
 </div>
 
 {{#if pagination}}
-{{#if (gt pagination.totalPages 1)}}
-<div id='pagination'>
-    {{#if (gt pagination.page 1)}}
-    {{#if isSearch}}
-    <a class='pagination-link' href='/search?q={{ query }}&page={{subtract pagination.page 1}}'>
-        Previous
-    </a>
-    {{else}}
-    <a class='pagination-link' href='/?page={{subtract pagination.page 1}}'>
-        Previous
-    </a>
-    {{/if}}
-    {{/if}}
+    {{#if (gt pagination.totalPages 1)}}
+        <div id='pagination'>
+            <div class='pagination-previous'>
+                {{#if (gt pagination.page 1)}}
+                    {{#if isSearch}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/search?q={{ query }}&page={{subtract pagination.page 1}}'
+                            aria-label='Previous page'
+                        >
+                            <img src='/icons/arrow-previous.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{else}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/?page={{subtract pagination.page 1}}'
+                            aria-label='Previous page'
+                        >
+                            <img src='/icons/arrow-previous.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{/if}}
+                {{/if}}
+            </div>
 
-    {{#each (paginationPages pagination.page pagination.totalPages)}}
-    {{#if (eq this '...')}}
-    <span class='pagination-ellipsis'>{{ this }}</span>
-    {{else}}
-    {{#if (eq this ../pagination.page)}}
-    <span class='pagination-current'>
-        {{ this }}
-    </span>
-    {{else}}
-    {{#if ../isSearch}}
-    <a class='pagination-link' href='/search?q={{ ../query }}&page={{ this }}'>
-        {{ this }}
-    </a>
-    {{else}}
-    <a class='pagination-link' href='/?page={{ this }}'>
-        {{ this }}
-    </a>
-    {{/if}}
-    {{/if}}
-    {{/if}}
-    {{/each}}
+            <div class='pagination-pages'>
+                {{#each (paginationPages pagination.page pagination.totalPages)}}
+                    {{#if (eq this '...')}}
+                        <span class='pagination-ellipsis'>
+                            {{ this }}
+                        </span>
+                    {{else}}
+                        {{#if (eq this ../pagination.page)}}
+                            <span class='pagination-current'>
+                                {{ this }}
+                            </span>
+                        {{else}}
+                            {{#if ../isSearch}}
+                                <a
+                                    class='pagination-link'
+                                    href='/search?q={{ ../query }}&page={{ this }}'
+                                >
+                                    {{ this }}
+                                </a>
+                            {{else}}
+                                <a class='pagination-link' href='/?page={{ this }}'>
+                                    {{ this }}
+                                </a>
+                            {{/if}}
+                        {{/if}}
+                    {{/if}}
+                {{/each}}
+            </div>
 
-    {{#if (lt pagination.page pagination.totalPages)}}
-    {{#if isSearch}}
-    <a class='pagination-link' href='/search?q={{ query }}&page={{add pagination.page 1}}'>
-        Next
-    </a>
-    {{else}}
-    <a class='pagination-link' href='/?page={{add pagination.page 1}}'>Next</a>
+            <div class='pagination-next'>
+                {{#if (lt pagination.page pagination.totalPages)}}
+                    {{#if isSearch}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/search?q={{ query }}&page={{add pagination.page 1}}'
+                            aria-label='Next page'
+                        >
+                            <img src='/icons/arrow-next.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{else}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/?page={{add pagination.page 1}}'
+                            aria-label='Next page'
+                        >
+                            <img src='/icons/arrow-next.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{/if}}
+                {{/if}}
+            </div>
+        </div>
     {{/if}}
-    {{/if}}
-</div>
-{{/if}}
 {{/if}}

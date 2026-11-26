@@ -2,31 +2,62 @@
 <div id='post-meta'>
     <span>{{ post.category }} | {{formatDate post.createdAt}}</span>
 </div>
+{{#if (eq user.role "admin")}}
+    <div class='post-management-actions' aria-label='Post actions'>
+        <button class='post-management-button' type='button' aria-label='View post stats'>
+            <img src='/icons/stats.svg' alt='' aria-hidden='true' />
+        </button>
+        <a class='post-management-button' href='/update/{{ post.id }}' aria-label='Edit post'>
+            <img src='/icons/pencil.svg' alt='' aria-hidden='true' />
+        </a>
+        <button
+            id='delete-post-button'
+            class='post-management-button'
+            type='button'
+            aria-label='Delete post'
+        >
+            <img src='/icons/trash.svg' alt='' aria-hidden='true' />
+        </button>
+    </div>
+{{/if}}
 <div id='post-content'>{{{ post.content }}}</div>
-<div id='interaction-block' aria-label='Post interactions'>
+<div
+    id='interaction-block'
+    aria-label='Post interactions'
+    data-authenticated='{{#if user}}true{{else}}false{{/if}}'
+>
     <button
         id='like-button'
         class='interaction-button'
         type='button'
+        aria-label='Like post'
         aria-pressed='false'
         aria-busy='true'
         disabled
     >
         <img src='/icons/heart-unfilled.svg' alt='' aria-hidden='true' />
-        <span></span>
+    </button>
+    <button id='share-button' class='interaction-button' type='button' aria-label='Copy post link'>
+        <img src='/icons/share.svg' alt='' aria-hidden='true' />
     </button>
     <button
         id='bookmark-button'
         class='interaction-button'
         type='button'
+        aria-label='Bookmark post'
         aria-pressed='false'
         aria-busy='true'
         disabled
     >
         <img src='/icons/bookmark-unfilled.svg' alt='' aria-hidden='true' />
-        <span></span>
     </button>
 </div>
+<p id='share-feedback' hidden role='status'></p>
+<p id='interaction-login-prompt' hidden role='status'>
+    Please
+    <a href='/login'>sign in</a>
+    to like or bookmark this post.
+</p>
 <div id='comment-section' data-post-id='{{ post.id }}'>
     <h1 id='comments-section'>Comments</h1>
     {{#if user}}

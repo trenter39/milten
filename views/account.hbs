@@ -1,6 +1,6 @@
 <h2 class='page-header'>Your Account</h2>
 
-<section class='profile-card'>
+<section class='profile-card profile-info-card'>
     <div class='profile-row'>
         <div class='label'>First name</div>
         <div class='value'>{{ profile.firstName }}</div>
@@ -27,37 +27,40 @@
                 class='activity-tab'
                 type='button'
                 role='tab'
+                aria-label='Likes'
                 aria-controls='account-activity-panel'
-                aria-selected='false'
+                aria-selected='true'
                 data-activity-tab='likes'
             >
-                Likes
+                <img src='/icons/heart-filled.svg' alt='' aria-hidden='true' />
             </button>
             <button
                 id='activity-tab-comments'
                 class='activity-tab'
                 type='button'
                 role='tab'
+                aria-label='Comments'
                 aria-controls='account-activity-panel'
-                aria-selected='true'
+                aria-selected='false'
                 data-activity-tab='comments'
             >
-                Comments
+                <img src='/icons/comment-unfilled.svg' alt='' aria-hidden='true' />
             </button>
             <button
                 id='activity-tab-bookmarks'
                 class='activity-tab'
                 type='button'
                 role='tab'
+                aria-label='Bookmarks'
                 aria-controls='account-activity-panel'
                 aria-selected='false'
                 data-activity-tab='bookmarks'
             >
-                Bookmarks
+                <img src='/icons/bookmark-unfilled.svg' alt='' aria-hidden='true' />
             </button>
         </div>
         <div class='activity-sort-label'>
-            <span>Sort by:</span>
+            <span>Sort:</span>
             <div class='activity-sort-control'>
                 <button
                     id='account-activity-sort-trigger'
@@ -110,12 +113,15 @@
             Loading activity...
         </p>
         <div id='account-activity-list' class='comments-list' aria-live='polite'></div>
-        <nav
-            id='account-activity-pagination'
-            class='activity-pagination'
-            aria-label='Activity pages'
+        <button
+            id='account-activity-show-more'
+            class='activity-show-more create-post-button'
+            type='button'
+            aria-controls='account-activity-list'
             hidden
-        ></nav>
+        >
+            Show more
+        </button>
     </div>
 </section>
 
