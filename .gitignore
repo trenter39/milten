@@ -1,3 +1,5 @@
 node_modules
+drizzle
+vulnerabilities.json
 .env
 .schemathesis

@@ -3,6 +3,9 @@
     "info": {
         "title": "Milten API",
         "description": "JSON API for the Milten personal blogging platform. Authentication is maintained with an HttpOnly JWT cookie named `token`.",
+        "contact": {
+            "name": "Milten API maintainers"
+        },
         "version": "2.0.0"
     },
     "servers": [
@@ -38,6 +41,7 @@
             "post": {
                 "tags": ["Authentication"],
                 "summary": "Register a user",
+                "description": "Create a user account with the supplied registration details.",
                 "operationId": "register",
                 "requestBody": {
                     "$ref": "#/components/requestBodies/RegisterRequest"
@@ -75,6 +79,7 @@
             "post": {
                 "tags": ["Authentication"],
                 "summary": "Log in",
+                "description": "Authenticate a user and set the HttpOnly token cookie.",
                 "operationId": "login",
                 "requestBody": {
                     "$ref": "#/components/requestBodies/LoginRequest"
@@ -114,6 +119,7 @@
             "post": {
                 "tags": ["Authentication"],
                 "summary": "Log out",
+                "description": "Log out the current session by clearing the authentication cookie.",
                 "operationId": "logout",
                 "responses": {
                     "204": {
@@ -131,6 +137,7 @@
             "get": {
                 "tags": ["Authentication"],
                 "summary": "Get the current user",
+                "description": "Return the user associated with the current authentication cookie.",
                 "operationId": "getCurrentUser",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -164,6 +171,7 @@
             "delete": {
                 "tags": ["Authentication"],
                 "summary": "Delete the current user's account",
+                "description": "Delete the authenticated user's account after verifying the previous password.",
                 "operationId": "deleteAccount",
                 "security": [{ "cookieAuth": [] }],
                 "requestBody": {
@@ -200,6 +208,7 @@
             "patch": {
                 "tags": ["Authentication"],
                 "summary": "Update the current user's profile",
+                "description": "Update profile details for the authenticated user.",
                 "operationId": "updateProfile",
                 "security": [{ "cookieAuth": [] }],
                 "requestBody": {
@@ -252,6 +261,7 @@
             "patch": {
                 "tags": ["Authentication"],
                 "summary": "Update the current user's profile activity visibility",
+                "description": "Set whether the authenticated user's likes, comments, and bookmarks are visible on their profile.",
                 "operationId": "updateActivityVisibility",
                 "security": [{ "cookieAuth": [] }],
                 "requestBody": {
@@ -290,6 +300,7 @@
             "patch": {
                 "tags": ["Authentication"],
                 "summary": "Change the current user's password",
+                "description": "Change the authenticated user's password after verifying the previous password.",
                 "operationId": "updatePassword",
                 "security": [{ "cookieAuth": [] }],
                 "requestBody": {
@@ -321,6 +332,7 @@
             "get": {
                 "tags": ["Posts"],
                 "summary": "List posts",
+                "description": "Retrieve posts, optionally filtered by a search term and paginated.",
                 "operationId": "getPosts",
                 "parameters": [
                     {
@@ -406,6 +418,7 @@
             "get": {
                 "tags": ["Posts"],
                 "summary": "Get a post",
+                "description": "Retrieve a post by its ID.",
                 "operationId": "getPost",
                 "responses": {
                     "200": {
@@ -503,6 +516,7 @@
             "get": {
                 "tags": ["Engagement"],
                 "summary": "Get the current user's like status",
+                "description": "Check whether the authenticated user has liked the specified post.",
                 "operationId": "getLikeStatus",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -536,6 +550,7 @@
             "post": {
                 "tags": ["Engagement"],
                 "summary": "Like a post",
+                "description": "Like the specified post for the authenticated user.",
                 "operationId": "likePost",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -569,6 +584,7 @@
             "delete": {
                 "tags": ["Engagement"],
                 "summary": "Remove the current user's like",
+                "description": "Remove the authenticated user's like from the specified post.",
                 "operationId": "unlikePost",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -609,6 +625,7 @@
             "get": {
                 "tags": ["Engagement"],
                 "summary": "Get the current user's bookmark status",
+                "description": "Check whether the authenticated user has bookmarked the specified post.",
                 "operationId": "getBookmarkStatus",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -642,6 +659,7 @@
             "post": {
                 "tags": ["Engagement"],
                 "summary": "Bookmark a post",
+                "description": "Bookmark the specified post for the authenticated user.",
                 "operationId": "bookmarkPost",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -675,6 +693,7 @@
             "delete": {
                 "tags": ["Engagement"],
                 "summary": "Remove the current user's bookmark",
+                "description": "Remove the authenticated user's bookmark for the specified post.",
                 "operationId": "unbookmarkPost",
                 "security": [{ "cookieAuth": [] }],
                 "responses": {
@@ -715,6 +734,7 @@
             "get": {
                 "tags": ["Comments"],
                 "summary": "List comments for a post",
+                "description": "Retrieve a page of comments for the specified post.",
                 "operationId": "getComments",
                 "parameters": [
                     {
@@ -749,6 +769,7 @@
             "post": {
                 "tags": ["Comments"],
                 "summary": "Create a comment",
+                "description": "Create a comment on the specified post as the authenticated user.",
                 "operationId": "createComment",
                 "security": [{ "cookieAuth": [] }],
                 "requestBody": {
@@ -795,6 +816,7 @@
             "get": {
                 "tags": ["Comments"],
                 "summary": "Get a comment",
+                "description": "Retrieve a comment by its ID for the specified post.",
                 "operationId": "getComment",
                 "responses": {
                     "200": {
@@ -892,6 +914,7 @@
             "get": {
                 "tags": ["Users"],
                 "summary": "Get a public user profile",
+                "description": "Retrieve a user's public profile and visible activity.",
                 "operationId": "getProfile",
                 "parameters": [
                     {
@@ -936,6 +959,7 @@
             "get": {
                 "tags": ["Users", "Engagement"],
                 "summary": "List posts liked by a user",
+                "description": "Retrieve posts liked by the specified user when their profile activity is visible.",
                 "operationId": "getLikesByUser",
                 "parameters": [
                     {
@@ -990,6 +1014,7 @@
             "get": {
                 "tags": ["Users", "Engagement"],
                 "summary": "List posts bookmarked by a user",
+                "description": "Retrieve posts bookmarked by the specified user when their profile activity is visible.",
                 "operationId": "getBookmarksByUser",
                 "parameters": [
                     {
@@ -1193,20 +1218,14 @@
                 }
             },
             "ActivityVisibilityUpdate": {
-                "type": "object",
-                "required": ["likes", "comments", "bookmarks"],
-                "properties": {
-                    "likes": {
-                        "type": "boolean"
-                    },
-                    "comments": {
-                        "type": "boolean"
-                    },
-                    "bookmarks": {
-                        "type": "boolean"
+                "required": true,
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ActivityVisibilityUpdate"
+                        }
                     }
-                },
-                "additionalProperties": false
+                }
             },
             "PasswordUpdateRequest": {
                 "required": true,
@@ -1327,14 +1346,20 @@
                 }
             },
             "ActivityVisibilityUpdate": {
-                "required": true,
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "$ref": "#/components/schemas/ActivityVisibilityUpdate"
-                        }
+                "type": "object",
+                "required": ["likes", "comments", "bookmarks"],
+                "properties": {
+                    "likes": {
+                        "type": "boolean"
+                    },
+                    "comments": {
+                        "type": "boolean"
+                    },
+                    "bookmarks": {
+                        "type": "boolean"
                     }
-                }
+                },
+                "additionalProperties": false
             },
             "PreviousPasswordRequest": {
                 "type": "object",
@@ -1461,11 +1486,11 @@
                 "type": "object",
                 "required": [
                     "id",
-                    "postID",
+                    "postId",
                     "content",
                     "createdAt",
                     "updatedAt",
-                    "userID",
+                    "userId",
                     "author"
                 ],
                 "properties": {
@@ -1473,7 +1498,7 @@
                         "type": "integer",
                         "format": "int64"
                     },
-                    "postID": {
+                    "postId": {
                         "type": "integer",
                         "format": "int64"
                     },
@@ -1488,7 +1513,7 @@
                         "type": "string",
                         "format": "date-time"
                     },
-                    "userID": {
+                    "userId": {
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
@@ -1650,14 +1675,15 @@
             },
             "PostReference": {
                 "type": "object",
-                "required": ["postID", "postTitle", "issuedAt"],
+                "required": ["postId", "postTitle", "issuedAt"],
                 "properties": {
-                    "postID": {
+                    "postId": {
                         "type": "integer",
                         "format": "int64"
                     },
                     "postTitle": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "issuedAt": {
                         "type": "string",

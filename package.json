@@ -2,9 +2,9 @@
     "name": "personalblog",
     "version": "2.0",
     "description": "Personal blogging platform with CRUD operations and an API connection",
-    "main": "app.js",
+    "main": "src/app.js",
     "scripts": {
-        "dev": "nodemon app.js",
+        "dev": "nodemon src/app.js",
         "security:test": "node security/owasp-api-tests.mjs",
         "db:push": "drizzle-kit push"
     },

@@ -37,7 +37,7 @@ NODE_ENV=development
 mysql -u root -p -e "create database milten"
 ```
 
-5. Apply the schema declared in `db/schema.js`:
+5. Apply the schema declared in `src/db/schema.js`:
 
 ```
 npm run db:push
@@ -46,7 +46,7 @@ npm run db:push
 6. Start the server via **node**:
 
 ```
-node app.js
+node src/app.js
 ```
 
 Now you can visit the website via `http://localhost:8080/`.

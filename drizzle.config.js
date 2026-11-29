@@ -1,8 +1,8 @@
 import { defineConfig } from 'drizzle-kit';
-import { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } from './config/conf.js';
+import { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } from './src/config/conf.js';
 
 export default defineConfig({
-    schema: './db/schema.js',
+    schema: './src/db/schema.js',
     out: './drizzle',
     dialect: 'mysql',
     dbCredentials: {

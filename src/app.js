@@ -15,7 +15,7 @@ import { formatDate } from './public/scripts/dateFormatter.js';
 const handlebars = expressHandlebars.create({
     defaultLayout: 'main',
     extname: 'hbs',
-    partialsDir: './views/partials',
+    partialsDir: './src/views/partials',
     helpers: {
         formatDate,
         formatDateData: function (dateString) {
@@ -84,7 +84,7 @@ const handlebars = expressHandlebars.create({
 const app = express();
 app.engine('hbs', handlebars.engine);
 app.set('view engine', 'hbs');
-app.set('views', './views');
+app.set('views', './src/views');
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
@@ -182,7 +182,7 @@ app.use('/api', (req, res) => {
     return res.status(405).json({ error: 'Method not allowed' });
 });
 
-app.use(express.static('public'));
+app.use(express.static('src/public'));
 
 app.get('/', verifyTokenOptional, async (req, res) => {
     try {

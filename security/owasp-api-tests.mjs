@@ -1,13 +1,44 @@
 import assert from 'node:assert/strict';
-import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 
 const baseUrl = process.env.BASE_URL || 'http://localhost:8080';
-const jwtSecret = process.env.JWT_SECRET || 'jwt_secret';
-const targetUserId = 1002;
+const testPassword = 'SecurityTestPassword1';
 
-function authCookie(id) {
-    const token = jwt.sign({ id, role: 'user' }, jwtSecret, { expiresIn: '5m' });
-    return `token=${token}`;
+async function createTestUser() {
+    const email = `security-check-${randomUUID()}@example.com`;
+    const registrationResponse = await request('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            firstName: 'Security',
+            lastName: 'Check',
+            email,
+            password: testPassword,
+        }),
+    });
+    assert.equal(
+        registrationResponse.status,
+        201,
+        `Test user registration returned ${registrationResponse.status}`
+    );
+
+    const loginResponse = await request('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: testPassword }),
+    });
+    assert.equal(loginResponse.status, 200, `Test user login returned ${loginResponse.status}`);
+
+    const { user } = await loginResponse.json();
+    assert.ok(Number.isSafeInteger(user?.id), 'Test user login response lacks a user ID');
+    const setCookie = loginResponse.headers.get('set-cookie');
+    assert.ok(setCookie, 'Test user login response lacks an authentication cookie');
+
+    return {
+        id: user.id,
+        cookie: setCookie.split(';', 1)[0],
+        password: testPassword,
+    };
 }
 
 async function request(path, options = {}) {
@@ -24,16 +55,13 @@ async function assertNoStackTrace(response, description) {
 }
 
 async function testPublicProfileActivity() {
-    const profileResponse = await request(`/api/users/${targetUserId}`);
-    assert.equal(profileResponse.status, 200, `Profile returned ${profileResponse.status}`);
-    const profileBody = await profileResponse.json();
-    const originalVisibility = profileBody.profile.activityVisibility;
+    const testUser = await createTestUser();
 
     async function updateVisibility(visibility) {
         const response = await request('/api/auth/me/activity-visibility', {
             method: 'PATCH',
             headers: {
-                Cookie: authCookie(targetUserId),
+                Cookie: testUser.cookie,
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify(visibility),
@@ -42,10 +70,13 @@ async function testPublicProfileActivity() {
     }
 
     try {
+        const profileResponse = await request(`/api/users/${testUser.id}`);
+        assert.equal(profileResponse.status, 200, `Profile returned ${profileResponse.status}`);
+
         await updateVisibility({ likes: true, comments: true, bookmarks: true });
         for (const [activity, path] of [
-            ['likes', `/api/users/${targetUserId}/likes`],
-            ['bookmarks', `/api/users/${targetUserId}/bookmarks`],
+            ['likes', `/api/users/${testUser.id}/likes`],
+            ['bookmarks', `/api/users/${testUser.id}/bookmarks`],
         ]) {
             const response = await request(path);
             assert.equal(response.status, 200, `Public ${activity} returned ${response.status}`);
@@ -56,26 +87,34 @@ async function testPublicProfileActivity() {
         }
 
         await updateVisibility({ likes: false, comments: true, bookmarks: true });
-        const hiddenLikes = await request(`/api/users/${targetUserId}/likes`);
+        const hiddenLikes = await request(`/api/users/${testUser.id}/likes`);
         assert.equal(hiddenLikes.status, 403, 'Hidden likes remained publicly accessible');
-        const visibleBookmarks = await request(`/api/users/${targetUserId}/bookmarks`);
+        const visibleBookmarks = await request(`/api/users/${testUser.id}/bookmarks`);
         assert.equal(visibleBookmarks.status, 200, 'Visible bookmarks were not public');
 
         await updateVisibility({ likes: false, comments: false, bookmarks: false });
-        const hiddenProfileActivity = await request(`/api/users/${targetUserId}`);
+        const hiddenProfileActivity = await request(`/api/users/${testUser.id}`);
         assert.equal(hiddenProfileActivity.status, 200);
         const hiddenProfileBody = await hiddenProfileActivity.json();
         assert.deepEqual(hiddenProfileBody.comments, [], 'Hidden comments were returned');
         for (const activity of ['likes', 'bookmarks']) {
-            const response = await request(`/api/users/${targetUserId}/${activity}`);
+            const response = await request(`/api/users/${testUser.id}/${activity}`);
             assert.equal(response.status, 403, `Global hide did not block ${activity}`);
         }
     } finally {
-        await updateVisibility({
-            likes: originalVisibility.likes,
-            comments: originalVisibility.comments,
-            bookmarks: originalVisibility.bookmarks,
+        const deleteResponse = await request('/api/auth/me', {
+            method: 'DELETE',
+            headers: {
+                Cookie: testUser.cookie,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ previousPassword: testUser.password }),
         });
+        assert.equal(
+            deleteResponse.status,
+            204,
+            `Test user cleanup returned ${deleteResponse.status}`
+        );
     }
 }
 
