@@ -1,7 +1,9 @@
 import db from '../config/db.js';
+import { eq } from 'drizzle-orm';
+import { users } from '../db/schema.js';
 
 export function normalizeActivityVisibility(row) {
-    let privacySettings = row.privacy_settings;
+    let privacySettings = row.privacySettings ?? row.privacy_settings;
     if (typeof privacySettings === 'string') {
         privacySettings = JSON.parse(privacySettings);
     }
@@ -26,13 +28,11 @@ export function normalizeActivityVisibility(row) {
 }
 
 export async function getActivityVisibility(userID) {
-    const [rows] = await db.query(
-        `select privacy_settings
-        from users
-        where id = ?
-        limit 1`,
-        [userID]
-    );
+    const rows = await db
+        .select({ privacySettings: users.privacySettings })
+        .from(users)
+        .where(eq(users.id, userID))
+        .limit(1);
 
     return rows.length ? normalizeActivityVisibility(rows[0]) : null;
 }

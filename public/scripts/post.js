@@ -234,7 +234,7 @@ function appendComment(comment) {
     const block = document.createElement('div');
     block.className = 'comment-block';
     block.dataset.commentId = comment.id;
-    block.dataset.commentUserId = comment.userID || '';
+    block.dataset.commentUserId = comment.userId || '';
     const date = comment.createdAt ? formatDate(comment.createdAt) : '';
     block.innerHTML = `
         <div class="comment-header">

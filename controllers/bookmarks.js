@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { bookmarks, posts } from '../db/schema.js';
 import {
     validateID,
     ok,
@@ -16,7 +18,7 @@ async function getValidatedPostID(req, res) {
         return null;
     }
 
-    const [rows] = await db.query('select 1 from posts where id = ?', [postID]);
+    const rows = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, postID)).limit(1);
     if (!rows.length) {
         notFound(res, "Post wasn't found!");
         return null;
@@ -34,28 +36,26 @@ export async function queryBookmarksByUserWithPagination({
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
-    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
-
-    const [bookmarks] = await db.query(
-        `
-        select b.postID, p.title as postTitle, b.createdAt as issuedAt
-        from bookmarks b
-        inner join posts p on p.id = b.postID
-        where b.userID = ?
-        order by b.createdAt ${sortDirection}, b.id ${sortDirection}
-        limit ? offset ?
-        `,
-        [userID, pageSize, offset]
-    );
-
-    const [countResult] = await db.query(
-        'select count(*) as total from bookmarks where userID = ?',
-        [userID]
-    );
-    const totalCount = countResult[0].total;
+    const direction = sort === 'newest' ? desc : asc;
+    const [bookmarksResult, countResult] = await Promise.all([
+        db
+            .select({
+                postId: bookmarks.postId,
+                postTitle: posts.title,
+                issuedAt: bookmarks.createdAt,
+            })
+            .from(bookmarks)
+            .innerJoin(posts, eq(posts.id, bookmarks.postId))
+            .where(eq(bookmarks.userId, userID))
+            .orderBy(direction(bookmarks.createdAt), direction(bookmarks.id))
+            .limit(pageSize)
+            .offset(offset),
+        db.select({ total: count() }).from(bookmarks).where(eq(bookmarks.userId, userID)),
+    ]);
+    const totalCount = Number(countResult[0].total);
 
     return {
-        bookmarks,
+        bookmarks: bookmarksResult,
         totalCount,
         page,
         pageSize,
@@ -105,28 +105,26 @@ export async function queryBookmarksByPostWithPagination({
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
-    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
-
-    const [bookmarks] = await db.query(
-        `
-        select b.postID, p.title as postTitle, b.createdAt as issuedAt
-        from bookmarks b
-        inner join posts p on p.id = b.postID
-        where b.postID = ?
-        order by b.createdAt ${sortDirection}, b.id ${sortDirection}
-        limit ? offset ?
-        `,
-        [postID, pageSize, offset]
-    );
-
-    const [countResult] = await db.query(
-        'select count(*) as total from bookmarks where postID = ?',
-        [postID]
-    );
-    const totalCount = countResult[0].total;
+    const direction = sort === 'newest' ? desc : asc;
+    const [bookmarksResult, countResult] = await Promise.all([
+        db
+            .select({
+                postId: bookmarks.postId,
+                postTitle: posts.title,
+                issuedAt: bookmarks.createdAt,
+            })
+            .from(bookmarks)
+            .innerJoin(posts, eq(posts.id, bookmarks.postId))
+            .where(eq(bookmarks.postId, postID))
+            .orderBy(direction(bookmarks.createdAt), direction(bookmarks.id))
+            .limit(pageSize)
+            .offset(offset),
+        db.select({ total: count() }).from(bookmarks).where(eq(bookmarks.postId, postID)),
+    ]);
+    const totalCount = Number(countResult[0].total);
 
     return {
-        bookmarks,
+        bookmarks: bookmarksResult,
         totalCount,
         page,
         pageSize,
@@ -139,10 +137,29 @@ export async function getBookmarksByPost(req, res) {
         const postID = validateID(req.params.postID);
         if (!postID) return badRequest(res, 'Invalid post ID');
 
-        const [posts] = await db.query('select 1 from posts where id = ?', [postID]);
-        if (!posts.length) return notFound(res, 'Post not found');
+        const postRows = await db
+            .select({ id: posts.id })
+            .from(posts)
+            .where(eq(posts.id, postID))
+            .limit(1);
+        if (!postRows.length) return notFound(res, 'Post not found');
 
-        const result = await queryBookmarksByPostWithPagination({});
+        const result = await queryBookmarksByPostWithPagination({
+            postID,
+            page: req.query.bookmarks_page,
+            pageSize: req.query.pageSize,
+            sort: req.query.sort,
+        });
+
+        return ok(res, {
+            bookmarks: result.bookmarks,
+            pagination: {
+                page: result.page,
+                pageSize: result.pageSize,
+                totalCount: result.totalCount,
+                totalPages: result.totalPages,
+            },
+        });
     } catch (err) {
         return internalServerError(res, err);
     }
@@ -153,11 +170,10 @@ export async function bookmarkPost(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        await db.query(
-            `insert ignore into bookmarks (postID, userID)
-            values (?, ?)`,
-            [postID, req.user.id]
-        );
+        await db
+            .insert(bookmarks)
+            .values({ postId: postID, userId: req.user.id })
+            .onDuplicateKeyUpdate({ set: { postId } });
 
         return ok(res, { message: 'Post has been bookmarked successfully' });
     } catch (err) {
@@ -170,10 +186,11 @@ export async function getBookmarkStatus(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        const [rows] = await db.query('select 1 from bookmarks where postID = ? and userID = ?', [
-            postID,
-            req.user.id,
-        ]);
+        const rows = await db
+            .select({ id: bookmarks.id })
+            .from(bookmarks)
+            .where(and(eq(bookmarks.postId, postID), eq(bookmarks.userId, req.user.id)))
+            .limit(1);
 
         return ok(res, { bookmarked: rows.length > 0 });
     } catch (err) {
@@ -186,10 +203,9 @@ export async function unbookmarkPost(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        await db.query('delete from bookmarks where postID = ? and userID = ?', [
-            postID,
-            req.user.id,
-        ]);
+        await db
+            .delete(bookmarks)
+            .where(and(eq(bookmarks.postId, postID), eq(bookmarks.userId, req.user.id)));
 
         return ok(res, { message: 'You removed your bookmark from the post' });
     } catch (err) {

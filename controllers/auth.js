@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import db from '../config/db.js';
+import { eq } from 'drizzle-orm';
+import { users } from '../db/schema.js';
 import { JWT_SECRET, JWT_EXPIRES_IN, NODE_ENV } from '../config/conf.js';
 import {
     ok,
@@ -40,8 +42,8 @@ export function createAuthToken(user) {
     return jwt.sign(
         {
             id: user.id,
-            firstName: user.first_name ?? user.firstName,
-            lastName: user.last_name ?? user.lastName,
+            firstName: user.firstName ?? user.first_name,
+            lastName: user.lastName ?? user.last_name,
             email: user.email,
             role: user.role,
         },
@@ -81,19 +83,23 @@ export async function register(req, res) {
             return badRequest(res, passwordError);
         }
 
-        const [existing] = await db.query('select id from users where email = ? limit 1', [email]);
+        const existing = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.email, email))
+            .limit(1);
         if (existing.length) {
             return conflict(res, 'Email already exists');
         }
 
         const passwordHash = await bcrypt.hash(password, 12);
-        const [result] = await db.query(
-            'insert into users(first_name, last_name, email, passwordHash, role) values(?, ?, ?, ?, ?)',
-            [firstName, lastName, email, passwordHash, 'user']
-        );
+        const [insertedUser] = await db
+            .insert(users)
+            .values({ firstName, lastName, email, passwordHash, role: 'user' })
+            .$returningId();
 
-        if (result.insertId === 1) {
-            await db.query('update users set role = "admin" where id = 1');
+        if (insertedUser.id === 1) {
+            await db.update(users).set({ role: 'admin' }).where(eq(users.id, 1));
         }
 
         return created(res, {
@@ -118,13 +124,18 @@ export async function login(req, res) {
             return badRequest(res, emailError);
         }
 
-        const [rows] = await db.query(
-            `select id, first_name, last_name, email, passwordHash, role
-            from users
-            where email = ?
-            limit 1`,
-            [email]
-        );
+        const rows = await db
+            .select({
+                id: users.id,
+                firstName: users.firstName,
+                lastName: users.lastName,
+                email: users.email,
+                passwordHash: users.passwordHash,
+                role: users.role,
+            })
+            .from(users)
+            .where(eq(users.email, email))
+            .limit(1);
 
         if (!rows.length) return unauthorized(res, 'Invalid credentials');
 
@@ -140,8 +151,8 @@ export async function login(req, res) {
             message: 'Login successful',
             user: {
                 id: user.id,
-                firstName: user.first_name,
-                lastName: user.last_name,
+                firstName: user.firstName,
+                lastName: user.lastName,
                 email: user.email,
                 role: user.role || 'user',
             },

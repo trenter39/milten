@@ -17,19 +17,7 @@ cd milten
 npm install
 ```
 
-3. Create database and table in **MySQL**:
-
-```
-create database milten;
-```
-
-4. Set up the database by running the `schema.sql` schema file:
-
-```
-mysql -u root -p milten < schema.sql
-```
-
-5. Configure connection to **MySQL** and **JWT** variables by creating `.env` file in the root folder. `.env` file must contain fields (example with default values):
+3. Configure the database and JWT variables by creating a `.env` file in the root folder. The file must contain these fields (example with default values):
 
 ```
 PORT=8080
@@ -41,6 +29,18 @@ DB_PASSWORD=password
 JWT_SECRET=jwt_secret
 JWT_EXPIRES_IN=1d
 NODE_ENV=development
+```
+
+4. Create the database in **MySQL**:
+
+```
+mysql -u root -p -e "create database milten"
+```
+
+5. Apply the schema declared in `db/schema.js`:
+
+```
+npm run db:push
 ```
 
 6. Start the server via **node**:

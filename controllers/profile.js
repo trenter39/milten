@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { eq } from 'drizzle-orm';
+import { users } from '../db/schema.js';
 import { queryCommentsByUserWithPagination } from './comments.js';
 import { ok, badRequest, notFound, internalServerError } from '../utils/httpResponses.js';
 import { richTextToPlainText } from '../utils/sanitizeRichText.js';
@@ -12,21 +14,26 @@ function parseProfileID(value) {
 }
 
 async function getPublicProfile(userID) {
-    const [rows] = await db.query(
-        `select id, first_name, last_name, email, createdAt,
-            privacy_settings
-        from users
-        where id = ? limit 1`,
-        [userID]
-    );
+    const rows = await db
+        .select({
+            id: users.id,
+            firstName: users.firstName,
+            lastName: users.lastName,
+            email: users.email,
+            createdAt: users.createdAt,
+            privacySettings: users.privacySettings,
+        })
+        .from(users)
+        .where(eq(users.id, userID))
+        .limit(1);
 
     if (!rows.length) return null;
     const user = rows[0];
 
     return {
         id: user.id,
-        firstName: user.first_name,
-        lastName: user.last_name,
+        firstName: user.firstName,
+        lastName: user.lastName,
         email: user.email,
         createdAt: user.createdAt,
         activityVisibility: normalizeActivityVisibility(user),

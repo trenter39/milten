@@ -91,12 +91,12 @@
             <div
                 class='comment-block'
                 data-comment-id='{{ this.id }}'
-                data-comment-user-id='{{ this.userID }}'
+                data-comment-user-id='{{ this.userId }}'
             >
                 <div class='comment-header'>
                     <div class='comment-author-info'>
-                        {{#if this.userID}}
-                            <a class='comment-author-link' href='/profile/{{ this.userID }}'>
+                        {{#if this.userId}}
+                            <a class='comment-author-link' href='/profile/{{ this.userId }}'>
                                 <h3>{{ this.author }}</h3>
                             </a>
                         {{else}}
@@ -107,11 +107,11 @@
                         <span class='comment-time'>{{formatDate this.createdAt}}</span>
                     </div>
                     {{#if ../user}}
-                        {{#if (or (eq this.userID ../user.id) (eq ../user.role "admin"))}}
+                        {{#if (or (eq this.userId ../user.id) (eq ../user.role "admin"))}}
                             <div class='menu-wrapper'>
                                 <button class='menu-button' aria-label='Comment options'>⋯</button>
                                 <div class='menu' role='menu'>
-                                    {{#if (eq this.userID ../user.id)}}
+                                    {{#if (eq this.userId ../user.id)}}
                                         <button
                                             class='comment-edit-btn'
                                             type='button'
@@ -120,7 +120,7 @@
                                             Edit
                                         </button>
                                     {{/if}}
-                                    {{#if (or (eq this.userID ../user.id) (eq ../user.role "admin"))}}
+                                    {{#if (or (eq this.userId ../user.id) (eq ../user.role "admin"))}}
                                         <button
                                             class='comment-delete-btn'
                                             type='button'

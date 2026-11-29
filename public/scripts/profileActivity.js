@@ -65,7 +65,7 @@ export function initializeProfileActivity(root) {
 
         const title = document.createElement('a');
         title.className = 'comment-post-title';
-        title.href = `/post/${encodeURIComponent(item.postID)}`;
+        title.href = `/post/${encodeURIComponent(item.postId)}`;
         title.textContent = item.postTitle;
         const header = document.createElement('div');
         header.className = 'comment-post-header';
@@ -141,8 +141,8 @@ export function initializeProfileActivity(root) {
                 items.some(
                     (item) =>
                         !item ||
-                        item.postID === undefined ||
-                        item.postID === null ||
+                        item.postId === undefined ||
+                        item.postId === null ||
                         typeof item.postTitle !== 'string' ||
                         typeof (activeTab === 'comments' ? item.createdAt : item.issuedAt) !==
                             'string' ||

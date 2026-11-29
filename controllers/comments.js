@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { comments, posts, users } from '../db/schema.js';
 import {
     validateID,
     ok,
@@ -11,57 +13,51 @@ import {
 } from '../utils/httpResponses.js';
 import { hasRichTextText, sanitizeRichText } from '../utils/sanitizeRichText.js';
 
-const commentFields = `
-    c.id,
-    c.postID,
-    c.content,
-    c.createdAt,
-    c.updatedAt,
-    c.userID,
-    coalesce(nullif(trim(concat_ws(' ', u.first_name, u.last_name)), ''), 'Deleted account') as author
-`;
+const commentFields = {
+    id: comments.id,
+    postId: comments.postId,
+    content: comments.content,
+    createdAt: comments.createdAt,
+    updatedAt: comments.updatedAt,
+    userId: comments.userId,
+    author: sql`coalesce(nullif(trim(concat_ws(' ', ${users.firstName}, ${users.lastName})), ''), 'Deleted account')`.as(
+        'author'
+    ),
+};
 
 export async function fetchComments(postID) {
-    const sql = `select ${commentFields}
-        from comments c
-        left join users u on u.id = c.userID
-        where c.postID = ?
-        order by c.createdAt desc`;
-
-    const [result] = await db.query(sql, [postID]);
+    const result = await db
+        .select(commentFields)
+        .from(comments)
+        .leftJoin(users, eq(users.id, comments.userId))
+        .where(eq(comments.postId, postID))
+        .orderBy(desc(comments.createdAt));
     if (!result.length) return null;
 
     return result.map((comment) => ({ ...comment, content: sanitizeRichText(comment.content) }));
 }
 
-export async function queryCommentsWithPagination({
-    postID,
-    page = 1,
-    pageSize = 10,
-} = {}) {
+export async function queryCommentsWithPagination({ postID, page = 1, pageSize = 10 } = {}) {
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
 
-    const commentsQuery = `
-        select ${commentFields}
-        from comments c
-        left join users u on u.id = c.userID
-        where c.postID = ?
-        order by c.createdAt desc
-        limit ? offset ?
-    `;
-    const [comments] = await db.query(commentsQuery, [postID, pageSize, offset]);
-
-    const [countResult] = await db.query(
-        'select count(*) as total from comments where postID = ?',
-        [postID]
-    );
-    const totalCount = countResult[0].total;
+    const [commentsResult, countResult] = await Promise.all([
+        db
+            .select(commentFields)
+            .from(comments)
+            .leftJoin(users, eq(users.id, comments.userId))
+            .where(eq(comments.postId, postID))
+            .orderBy(desc(comments.createdAt))
+            .limit(pageSize)
+            .offset(offset),
+        db.select({ total: count() }).from(comments).where(eq(comments.postId, postID)),
+    ]);
+    const totalCount = Number(countResult[0].total);
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
     return {
-        comments: comments.map((comment) => ({
+        comments: commentsResult.map((comment) => ({
             ...comment,
             content: sanitizeRichText(comment.content),
         })),
@@ -73,16 +69,13 @@ export async function queryCommentsWithPagination({
 }
 
 export async function fetchCommentsByUser(userID) {
-    const sql = `
-        select ${commentFields}, p.title as postTitle
-        from comments c
-        left join posts p on p.id = c.postID
-        left join users u on u.id = c.userID
-        where c.userID = ?
-        order by c.createdAt desc
-    `;
-
-    const [result] = await db.query(sql, [userID]);
+    const result = await db
+        .select({ ...commentFields, postTitle: posts.title })
+        .from(comments)
+        .leftJoin(posts, eq(posts.id, comments.postId))
+        .leftJoin(users, eq(users.id, comments.userId))
+        .where(eq(comments.userId, userID))
+        .orderBy(desc(comments.createdAt));
     if (!result.length) return [];
 
     return result.map((comment) => ({ ...comment, content: sanitizeRichText(comment.content) }));
@@ -97,30 +90,24 @@ export async function queryCommentsByUserWithPagination({
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
-    const sortDirection = sort === 'oldest' ? 'asc' : 'desc';
-
-    const [comments] = await db.query(
-        `
-        select ${commentFields}, p.title as postTitle
-        from comments c
-        left join posts p on p.id = c.postID
-        left join users u on u.id = c.userID
-        where c.userID = ?
-        order by c.createdAt ${sortDirection}, c.id ${sortDirection}
-        limit ? offset ?
-        `,
-        [userID, pageSize, offset]
-    );
-
-    const [countResult] = await db.query(
-        'select count(*) as total from comments where userID = ?',
-        [userID]
-    );
-    const totalCount = countResult[0].total;
+    const direction = sort === 'oldest' ? asc : desc;
+    const [commentsResult, countResult] = await Promise.all([
+        db
+            .select({ ...commentFields, postTitle: posts.title })
+            .from(comments)
+            .leftJoin(posts, eq(posts.id, comments.postId))
+            .leftJoin(users, eq(users.id, comments.userId))
+            .where(eq(comments.userId, userID))
+            .orderBy(direction(comments.createdAt), direction(comments.id))
+            .limit(pageSize)
+            .offset(offset),
+        db.select({ total: count() }).from(comments).where(eq(comments.userId, userID)),
+    ]);
+    const totalCount = Number(countResult[0].total);
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
     return {
-        comments: comments.map((comment) => ({
+        comments: commentsResult.map((comment) => ({
             ...comment,
             content: sanitizeRichText(comment.content),
         })),
@@ -137,13 +124,12 @@ export async function getComment(req, res) {
         const commentID = validateID(req.params.commentID);
         if (!postID || !commentID) return badRequest(res, 'Invalid ID');
 
-        const [rows] = await db.query(
-            `select ${commentFields}
-            from comments c
-            left join users u on u.id = c.userID
-            where c.postID = ? and c.id = ?`,
-            [postID, commentID]
-        );
+        const rows = await db
+            .select(commentFields)
+            .from(comments)
+            .leftJoin(users, eq(users.id, comments.userId))
+            .where(and(eq(comments.postId, postID), eq(comments.id, commentID)))
+            .limit(1);
 
         if (!rows.length) return notFound(res, "Comment wasn't found!");
 
@@ -193,27 +179,24 @@ export async function createComment(req, res) {
 
         const userID = req.user.id;
 
-        const [checkRows] = await db.query(
-            `select 1 from posts
-            where id = ?`,
-            [postID]
-        );
+        const checkRows = await db
+            .select({ id: posts.id })
+            .from(posts)
+            .where(eq(posts.id, postID))
+            .limit(1);
 
         if (!checkRows.length) return notFound(res, "Post wasn't found!");
 
-        const [result] = await db.query(
-            `insert into comments(postID, content, userID)
-            values(?, ?, ?)`,
-            [postID, safeContent, userID]
-        );
-
-        const [rows] = await db.query(
-            `select ${commentFields}
-            from comments c
-            left join users u on u.id = c.userID
-            where c.id = ?`,
-            [result.insertId]
-        );
+        const [insertedComment] = await db
+            .insert(comments)
+            .values({ postId: postID, content: safeContent, userId: userID })
+            .$returningId();
+        const rows = await db
+            .select(commentFields)
+            .from(comments)
+            .leftJoin(users, eq(users.id, comments.userId))
+            .where(eq(comments.id, insertedComment.id))
+            .limit(1);
 
         const createdComment = rows[0];
         createdComment.content = sanitizeRichText(createdComment.content);
@@ -238,31 +221,30 @@ export async function updateComment(req, res) {
             return badRequest(res, 'Comment content is required.');
         }
 
-        const [selectRows] = await db.query(
-            `select * from comments
-            where id = ?`,
-            [commentID]
-        );
+        const selectRows = await db
+            .select()
+            .from(comments)
+            .where(eq(comments.id, commentID))
+            .limit(1);
 
         if (!selectRows.length) return notFound(res, "Comment wasn't found!");
 
         const currentComment = selectRows[0];
-        if (currentComment.postID !== postID)
+        if (currentComment.postId !== postID)
             return badRequest(res, "Comment doesn't belong to the specified post!");
 
-        const commentUserID = currentComment.userID != null ? currentComment.userID : undefined;
+        const commentUserID = currentComment.userId != null ? currentComment.userId : undefined;
         if (commentUserID !== req.user.id)
             return forbidden(res, 'You can only edit your own comments.');
 
-        await db.query(`update comments set content = ? where id = ?`, [safeContent, commentID]);
+        await db.update(comments).set({ content: safeContent }).where(eq(comments.id, commentID));
 
-        const [updated] = await db.query(
-            `select ${commentFields}
-            from comments c
-            left join users u on u.id = c.userID
-            where c.id = ?`,
-            [commentID]
-        );
+        const updated = await db
+            .select(commentFields)
+            .from(comments)
+            .leftJoin(users, eq(users.id, comments.userId))
+            .where(eq(comments.id, commentID))
+            .limit(1);
 
         const updatedComment = updated[0];
         updatedComment.content = sanitizeRichText(updatedComment.content);
@@ -281,19 +263,19 @@ export async function deleteComment(req, res) {
         const commentID = validateID(req.params.commentID);
         if (!postID || !commentID) return badRequest(res, 'Invalid ID');
 
-        const [checkResult] = await db.query(
-            `select postID, userID from comments
-            where id = ?`,
-            [commentID]
-        );
+        const checkResult = await db
+            .select({ postId: comments.postId, userId: comments.userId })
+            .from(comments)
+            .where(eq(comments.id, commentID))
+            .limit(1);
 
         if (!checkResult.length) return notFound(res, "Comment wasn't found!");
 
         const comment = checkResult[0];
-        if (comment.postID !== postID)
+        if (comment.postId !== postID)
             return badRequest(res, "Comment doesn't belong to the specified post!");
 
-        const isOwner = comment.userID != null && comment.userID === req.user.id;
+        const isOwner = comment.userId != null && comment.userId === req.user.id;
         const isAdmin = req.user.role === 'admin';
         if (!isOwner && !isAdmin) {
             return forbidden(
@@ -302,7 +284,7 @@ export async function deleteComment(req, res) {
             );
         }
 
-        await db.query('delete from comments where id = ?', [commentID]);
+        await db.delete(comments).where(eq(comments.id, commentID));
 
         return noContent(res);
     } catch (err) {

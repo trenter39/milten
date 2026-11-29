@@ -1,4 +1,6 @@
 import db from '../config/db.js';
+import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { likes, posts } from '../db/schema.js';
 import {
     validateID,
     ok,
@@ -16,7 +18,7 @@ async function getValidatedPostID(req, res) {
         return null;
     }
 
-    const [rows] = await db.query('select 1 from posts where id = ?', [postID]);
+    const rows = await db.select({ id: posts.id }).from(posts).where(eq(posts.id, postID)).limit(1);
     if (!rows.length) {
         notFound(res, "Post wasn't found!");
         return null;
@@ -34,28 +36,26 @@ export async function queryLikesByUserWithPagination({
     page = Math.max(1, parseInt(page) || 1);
     pageSize = Math.max(1, parseInt(pageSize) || 10);
     const offset = (page - 1) * pageSize;
-    const sortDirection = sort === 'newest' ? 'desc' : 'asc';
-
-    const [likes] = await db.query(
-        `
-        select l.postID, p.title as postTitle, l.createdAt as issuedAt
-        from likes l
-        inner join posts p on p.id = l.postID
-        where l.userID = ?
-        order by l.createdAt ${sortDirection}, l.id ${sortDirection}
-        limit ? offset ?
-        `,
-        [userID, pageSize, offset]
-    );
-
-    const [countResult] = await db.query(
-        'select count(*) as total from likes where userID = ?',
-        [userID]
-    );
-    const totalCount = countResult[0].total;
+    const direction = sort === 'newest' ? desc : asc;
+    const [likesResult, countResult] = await Promise.all([
+        db
+            .select({
+                postId: likes.postId,
+                postTitle: posts.title,
+                issuedAt: likes.createdAt,
+            })
+            .from(likes)
+            .innerJoin(posts, eq(posts.id, likes.postId))
+            .where(eq(likes.userId, userID))
+            .orderBy(direction(likes.createdAt), direction(likes.id))
+            .limit(pageSize)
+            .offset(offset),
+        db.select({ total: count() }).from(likes).where(eq(likes.userId, userID)),
+    ]);
+    const totalCount = Number(countResult[0].total);
 
     return {
-        likes,
+        likes: likesResult,
         totalCount,
         page,
         pageSize,
@@ -101,11 +101,10 @@ export async function likePost(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        await db.query(
-            `insert ignore into likes (postID, userID)
-            values (?, ?)`,
-            [postID, req.user.id]
-        );
+        await db
+            .insert(likes)
+            .values({ postId: postID, userId: req.user.id })
+            .onDuplicateKeyUpdate({ set: { postId } });
 
         return ok(res, { message: 'Post has been liked successfully' });
     } catch (err) {
@@ -118,10 +117,11 @@ export async function getLikeStatus(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        const [rows] = await db.query(
-            'select 1 from likes where postID = ? and userID = ?',
-            [postID, req.user.id]
-        );
+        const rows = await db
+            .select({ id: likes.id })
+            .from(likes)
+            .where(and(eq(likes.postId, postID), eq(likes.userId, req.user.id)))
+            .limit(1);
 
         return ok(res, { liked: rows.length > 0 });
     } catch (err) {
@@ -134,10 +134,7 @@ export async function unlikePost(req, res) {
         const postID = await getValidatedPostID(req, res);
         if (!postID) return;
 
-        await db.query('delete from likes where postID = ? and userID = ?', [
-            postID,
-            req.user.id,
-        ]);
+        await db.delete(likes).where(and(eq(likes.postId, postID), eq(likes.userId, req.user.id)));
 
         return ok(res, { message: 'You removed your like from the post' });
     } catch (err) {

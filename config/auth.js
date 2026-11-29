@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from './conf.js';
 import { unauthorized, forbidden } from '../utils/httpResponses.js';
 
+// Verify the JWT cookie and attach its payload to req.user
 export function verifyToken(req, res, next) {
     const token = req.cookies.token;
     if (!token) return unauthorized(res, 'Unauthorized');
@@ -9,11 +10,12 @@ export function verifyToken(req, res, next) {
         const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded;
         next();
-    } catch (err) {
+    } catch (_) {
         return forbidden(res, 'Invalid or expired token');
     }
 }
 
+// Verify the JWT if present, but allow anonymous requests
 export function verifyTokenOptional(req, res, next) {
     const token = req.cookies.token;
     if (!token) return next();
@@ -24,6 +26,7 @@ export function verifyTokenOptional(req, res, next) {
     next();
 }
 
+// Require an authenticated user with the admin role
 export function verifyAdmin(req, res, next) {
     if (!req.user) {
         return unauthorized(res, 'Authentication required');
@@ -34,6 +37,7 @@ export function verifyAdmin(req, res, next) {
     next();
 }
 
+// Require the authenticated user ID to match userID
 export function verifyUserResource(req, res, next) {
     if (String(req.user.id) !== String(req.params.userID)) {
         return forbidden(res, 'You can only access your own user data');
