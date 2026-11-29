@@ -1,4 +1,5 @@
 import { formatDate } from './dateFormatter.js';
+import { initializeProfileActivity } from './profileActivity.js';
 
 async function getErrorMessage(response, fallback) {
     try {
@@ -28,224 +29,118 @@ const profileData = {
 };
 
 const accountActivity = document.getElementById('account-activity');
-if (accountActivity) {
-    const userID = accountActivity.dataset.userId;
-    const tabs = Array.from(accountActivity.querySelectorAll('[data-activity-tab]'));
-    const sortControl = accountActivity.querySelector('.activity-sort-control');
-    const sortTrigger = document.getElementById('account-activity-sort-trigger');
-    const sortLabel = document.getElementById('account-activity-sort-label');
-    const sortOptions = document.getElementById('account-activity-sort-options');
-    const sortOptionButtons = Array.from(sortOptions.querySelectorAll('[data-sort-option]'));
-    const panel = document.getElementById('account-activity-panel');
-    const status = document.getElementById('account-activity-status');
-    const list = document.getElementById('account-activity-list');
-    const showMoreButton = document.getElementById('account-activity-show-more');
-    const activityConfig = {
-        likes: { path: `/api/users/${userID}/likes`, listKey: 'likes', pageKey: 'likes_page' },
-        comments: { path: `/api/users/${userID}`, listKey: 'comments', pageKey: 'comments_page' },
-        bookmarks: {
-            path: `/api/users/${userID}/bookmarks`,
-            listKey: 'bookmarks',
-            pageKey: 'bookmarks_page',
-        },
-    };
-    const activityIconNames = { likes: 'heart', comments: 'comment', bookmarks: 'bookmark' };
-    let activeTab = 'likes';
-    let activePage = 0;
-    let activeSort = 'newest';
-    let requestSequence = 0;
+if (accountActivity) initializeProfileActivity(accountActivity);
 
-    function updateActivityTabs() {
-        for (const tab of tabs) {
-            const isSelected = tab.dataset.activityTab === activeTab;
-            tab.setAttribute('aria-selected', String(isSelected));
-            const icon = tab.querySelector('img');
-            const iconState = isSelected ? 'filled' : 'unfilled';
-            icon.src = `/icons/${activityIconNames[tab.dataset.activityTab]}-${iconState}.svg`;
-        }
+const activityVisibilityTrigger = document.getElementById('account-activity-visibility');
+const activityVisibilityDialog = document.getElementById('activity-visibility-modal');
+const activityVisibilityForm = document.getElementById('activity-visibility-form');
+const activityVisibilityMaster = document.getElementById('activity-visibility-all');
+const activityVisibilityToggles = Array.from(
+    activityVisibilityForm.querySelectorAll(
+        'input[name="likes"], input[name="comments"], input[name="bookmarks"]'
+    )
+);
+const activityVisibilityStatus = document.getElementById('activity-visibility-status');
+const activityVisibilitySave = activityVisibilityForm.querySelector('button[type="submit"]');
+let savedActivityVisibility = {
+    activity: activityVisibilityMaster.checked,
+    ...Object.fromEntries(activityVisibilityToggles.map((toggle) => [toggle.name, toggle.checked])),
+};
+
+function setActivityVisibilityControls(visibility) {
+    activityVisibilityMaster.checked = visibility.activity;
+    activityVisibilityMaster.indeterminate = false;
+    for (const toggle of activityVisibilityToggles) {
+        toggle.checked = visibility[toggle.name];
     }
-
-    function setSortMenuOpen(isOpen) {
-        sortTrigger.setAttribute('aria-expanded', String(isOpen));
-        sortOptions.hidden = !isOpen;
-    }
-
-    function renderActivityItem(item) {
-        const card = document.createElement('article');
-        card.className = 'comment-row';
-
-        const title = document.createElement('a');
-        title.className = 'comment-post-title';
-        title.href = `/post/${encodeURIComponent(item.postID)}`;
-        title.textContent = item.postTitle;
-        const header = document.createElement('div');
-        header.className = 'comment-post-header';
-        header.append(title);
-
-        const issuedAt = activeTab === 'comments' ? item.createdAt : item.issuedAt;
-        const time = document.createElement('div');
-        time.className = 'comment-time';
-        time.dataset.time = issuedAt;
-        time.textContent = formatDate(issuedAt);
-        header.append(time);
-
-        if (activeTab === 'comments') {
-            const preview = document.createElement('div');
-            preview.className = 'comment-preview';
-            preview.textContent = "- '" + item.preview + "'";
-            card.append(preview);
-        }
-
-        card.append(header);
-        return card;
-    }
-
-    async function loadActivity({ append = false } = {}) {
-        const requestID = ++requestSequence;
-        const config = activityConfig[activeTab];
-        const requestedPage = append ? activePage + 1 : 1;
-        const query = new URLSearchParams({
-            [config.pageKey]: String(requestedPage),
-            pageSize: '8',
-            sort: activeSort,
-        });
-
-        status.setAttribute('role', 'status');
-        if (append) {
-            status.hidden = true;
-            showMoreButton.disabled = true;
-            showMoreButton.setAttribute('aria-busy', 'true');
-            showMoreButton.textContent = 'Loading...';
-        } else {
-            activePage = 0;
-            status.hidden = false;
-            status.textContent = 'Loading activity...';
-            list.replaceChildren();
-            showMoreButton.hidden = true;
-            showMoreButton.disabled = false;
-            showMoreButton.removeAttribute('aria-busy');
-            showMoreButton.textContent = 'Show more';
-        }
-
-        try {
-            const response = await fetch(`${config.path}?${query}`);
-            if (!response.ok) {
-                throw new Error(await getErrorMessage(response, 'Could not load activity.'));
-            }
-            const data = await response.json();
-            if (requestID !== requestSequence) return;
-
-            if (!data || typeof data !== 'object') {
-                throw new Error('The activity response was incomplete.');
-            }
-            const items = data[config.listKey];
-            const pageInfo = data.pagination;
-            if (
-                !Array.isArray(items) ||
-                !pageInfo ||
-                !Number.isInteger(pageInfo.page) ||
-                pageInfo.page < 1 ||
-                !Number.isInteger(pageInfo.totalPages) ||
-                pageInfo.totalPages < 1 ||
-                items.some(
-                    (item) =>
-                        !item ||
-                        item.postID === undefined ||
-                        item.postID === null ||
-                        typeof item.postTitle !== 'string' ||
-                        typeof (activeTab === 'comments' ? item.createdAt : item.issuedAt) !==
-                            'string' ||
-                        (activeTab === 'comments' && typeof item.preview !== 'string')
-                )
-            ) {
-                throw new Error('The activity response was incomplete.');
-            }
-
-            status.hidden = true;
-            if (items.length) {
-                for (const item of items) list.append(renderActivityItem(item));
-            } else if (!append) {
-                const emptyMessage = document.createElement('p');
-                emptyMessage.className = 'no-comments-profile';
-                emptyMessage.textContent = {
-                    likes: "You haven't liked any posts yet.",
-                    comments: "You haven't written any comments yet.",
-                    bookmarks: "You haven't bookmarked any posts yet.",
-                }[activeTab];
-                list.append(emptyMessage);
-            }
-            activePage = pageInfo.page;
-            showMoreButton.hidden = !items.length || pageInfo.page >= pageInfo.totalPages;
-            showMoreButton.disabled = false;
-            showMoreButton.removeAttribute('aria-busy');
-            showMoreButton.textContent = 'Show more';
-            panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
-        } catch (err) {
-            if (requestID !== requestSequence) return;
-            console.error(err);
-            status.hidden = false;
-            status.setAttribute('role', 'alert');
-            status.textContent = err instanceof Error ? err.message : 'Could not load activity.';
-            if (append) {
-                showMoreButton.disabled = false;
-                showMoreButton.removeAttribute('aria-busy');
-                showMoreButton.textContent = 'Show more';
-            }
-        }
-    }
-
-    updateActivityTabs();
-    for (const tab of tabs) {
-        tab.addEventListener('click', () => {
-            activeTab = tab.dataset.activityTab;
-            activePage = 0;
-            updateActivityTabs();
-            panel.setAttribute('aria-labelledby', `activity-tab-${activeTab}`);
-            loadActivity();
-        });
-    }
-
-    sortTrigger.addEventListener('click', () => {
-        setSortMenuOpen(sortOptions.hidden);
-    });
-
-    sortOptions.addEventListener('click', (event) => {
-        const option = event.target.closest('[data-sort-option]');
-        if (!option) return;
-
-        const nextSort = option.dataset.sortOption;
-        sortLabel.textContent = option.textContent.trim();
-        for (const sortOption of sortOptionButtons) {
-            sortOption.setAttribute(
-                'aria-checked',
-                String(sortOption.dataset.sortOption === nextSort)
-            );
-        }
-        setSortMenuOpen(false);
-        sortTrigger.focus();
-
-        if (nextSort !== activeSort) {
-            activeSort = nextSort;
-            activePage = 0;
-            loadActivity();
-        }
-    });
-
-    sortControl.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !sortOptions.hidden) {
-            setSortMenuOpen(false);
-            sortTrigger.focus();
-        }
-    });
-
-    document.addEventListener('click', (event) => {
-        if (!sortControl.contains(event.target)) setSortMenuOpen(false);
-    });
-
-    showMoreButton.addEventListener('click', () => loadActivity({ append: true }));
-
-    loadActivity();
 }
+
+function syncActivityVisibilityMaster() {
+    const enabledCount = activityVisibilityToggles.filter((toggle) => toggle.checked).length;
+    activityVisibilityMaster.checked = enabledCount === activityVisibilityToggles.length;
+    activityVisibilityMaster.indeterminate =
+        enabledCount > 0 && enabledCount < activityVisibilityToggles.length;
+}
+
+activityVisibilityMaster.addEventListener('change', () => {
+    for (const toggle of activityVisibilityToggles) {
+        toggle.checked = activityVisibilityMaster.checked;
+    }
+    activityVisibilityMaster.indeterminate = false;
+});
+
+for (const toggle of activityVisibilityToggles) {
+    toggle.addEventListener('change', syncActivityVisibilityMaster);
+}
+
+activityVisibilityTrigger.addEventListener('click', () => {
+    setActivityVisibilityControls(savedActivityVisibility);
+    activityVisibilityStatus.textContent = '';
+    activityVisibilityStatus.hidden = true;
+    activityVisibilityDialog.showModal();
+});
+
+for (const closeButton of activityVisibilityDialog.querySelectorAll(
+    '[data-activity-visibility-close]'
+)) {
+    closeButton.addEventListener('click', () => activityVisibilityDialog.close());
+}
+
+activityVisibilityDialog.addEventListener('close', () => {
+    setActivityVisibilityControls(savedActivityVisibility);
+    activityVisibilityStatus.textContent = '';
+    activityVisibilityStatus.hidden = true;
+    activityVisibilityTrigger.focus();
+});
+
+activityVisibilityForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    activityVisibilitySave.disabled = true;
+    activityVisibilityStatus.textContent = '';
+    activityVisibilityStatus.hidden = true;
+
+    const visibility = Object.fromEntries(
+        activityVisibilityToggles.map((toggle) => [toggle.name, toggle.checked])
+    );
+
+    try {
+        const response = await fetch('/api/auth/me/activity-visibility', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(visibility),
+        });
+        if (!response.ok) {
+            activityVisibilityStatus.textContent = await getErrorMessage(
+                response,
+                'Could not save activity visibility.'
+            );
+            activityVisibilityStatus.hidden = false;
+            return;
+        }
+
+        const data = await response.json();
+        const updatedVisibility = data?.activityVisibility;
+        const visibilityKeys = ['activity', 'likes', 'comments', 'bookmarks'];
+        if (
+            !updatedVisibility ||
+            visibilityKeys.some((key) => typeof updatedVisibility[key] !== 'boolean')
+        ) {
+            throw new Error('The activity visibility response was incomplete.');
+        }
+
+        savedActivityVisibility = Object.fromEntries(
+            visibilityKeys.map((key) => [key, updatedVisibility[key]])
+        );
+        activityVisibilityDialog.close();
+    } catch (err) {
+        console.error(err);
+        activityVisibilityStatus.textContent =
+            err instanceof Error ? err.message : 'Could not save activity visibility.';
+        activityVisibilityStatus.hidden = false;
+    } finally {
+        activityVisibilitySave.disabled = false;
+    }
+});
 
 const accountModal = document.getElementById('account-modal');
 const accountModalTitle = document.getElementById('account-modal-title');
@@ -254,16 +149,21 @@ const accountModalBody = document.getElementById('account-modal-body');
 const accountModalError = document.getElementById('account-modal-error');
 const accountModalCancel = document.getElementById('account-modal-cancel');
 const accountModalConfirm = document.getElementById('account-modal-confirm');
+const accountModalClose = document.getElementById('account-modal-close');
 let accountModalAction = null;
+let accountModalOpener = null;
 
 function closeAccountModal() {
     accountModal.style.display = 'none';
     accountModalBody.innerHTML = '';
     accountModalAction = null;
     setFormError(accountModalError, '');
+    if (accountModalOpener) accountModalOpener.focus();
+    accountModalOpener = null;
 }
 
 function openAccountModal({ title, desc, body = '', confirmText, action }) {
+    accountModalOpener = document.activeElement;
     accountModalTitle.textContent = title;
     accountModalDesc.textContent = desc;
     accountModalBody.innerHTML = body;
@@ -271,9 +171,11 @@ function openAccountModal({ title, desc, body = '', confirmText, action }) {
     accountModalAction = action;
     setFormError(accountModalError, '');
     accountModal.style.display = 'flex';
+    accountModalClose.focus();
 }
 
 accountModalCancel.addEventListener('click', closeAccountModal);
+accountModalClose.addEventListener('click', closeAccountModal);
 
 accountModalConfirm.addEventListener('click', async () => {
     if (!accountModalAction) return;
@@ -293,7 +195,7 @@ document.getElementById('account-edit-profile').addEventListener('click', () => 
     openAccountModal({
         title: 'Edit profile',
         desc: 'Update your account information',
-        confirmText: 'Save',
+        confirmText: 'Save changes',
         body: `
             <label for="modal-first-name">First name</label>
             <input id="modal-first-name" type="text" value="${escapeHtml(profileData.firstName)}" required>

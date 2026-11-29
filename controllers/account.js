@@ -16,10 +16,12 @@ import {
     validateEmail,
     validatePassword,
 } from '../utils/fieldValidator.js';
+import { normalizeActivityVisibility } from '../utils/profileActivity.js';
 
 async function getUserData(userID) {
     const [rows] = await db.query(
-        `select id, first_name, last_name, email, role, createdAt
+        `select id, first_name, last_name, email, role, createdAt,
+            privacy_settings
         from users
         where id = ? limit 1`,
         [userID]
@@ -35,6 +37,7 @@ async function getUserData(userID) {
         email: user.email,
         role: user.role,
         createdAt: user.createdAt,
+        activityVisibility: normalizeActivityVisibility(user),
     };
 }
 
@@ -127,6 +130,49 @@ export async function updateProfile(req, res) {
     }
 }
 
+export async function updateActivityVisibility(req, res) {
+    try {
+        const visibility = req.body || {};
+        const visibilityKeys = ['likes', 'comments', 'bookmarks'];
+        const values = [visibility.likes, visibility.comments, visibility.bookmarks];
+        if (
+            Object.keys(visibility).some((key) => !visibilityKeys.includes(key)) ||
+            values.some((value) => typeof value !== 'boolean')
+        ) {
+            return badRequest(res, 'All activity visibility values must be booleans.');
+        }
+
+        const [users] = await db.query('select 1 from users where id = ? limit 1', [req.user.id]);
+        if (!users.length) return notFound(res, 'User not found');
+
+        await db.query(
+            `update users
+            set privacy_settings = JSON_SET(
+                privacy_settings,
+                '$.show_likes', ?,
+                '$.show_comments', ?,
+                '$.show_bookmarks', ?
+            )
+            where id = ?`,
+            [...values, req.user.id]
+        );
+
+        const activityVisibility = normalizeActivityVisibility({
+            privacy_settings: {
+                show_likes: visibility.likes,
+                show_comments: visibility.comments,
+                show_bookmarks: visibility.bookmarks,
+            },
+        });
+
+        return ok(res, {
+            activityVisibility,
+        });
+    } catch (err) {
+        return internalServerError(res, err);
+    }
+}
+
 export async function updatePassword(req, res) {
     try {
         const missingFields = validateRequiredFields(req.body || {}, [
@@ -140,10 +186,9 @@ export async function updatePassword(req, res) {
         const passwordError = validatePassword(password);
         if (passwordError) return badRequest(res, passwordError);
 
-        const [users] = await db.query(
-            'select passwordHash from users where id = ? limit 1',
-            [req.user.id]
-        );
+        const [users] = await db.query('select passwordHash from users where id = ? limit 1', [
+            req.user.id,
+        ]);
         if (!users.length) return notFound(res, 'User not found');
 
         const validPreviousPassword = await bcrypt.compare(previousPassword, users[0].passwordHash);
@@ -170,10 +215,9 @@ export async function deleteAccount(req, res) {
         const missingFields = validateRequiredFields(req.body || {}, ['previousPassword']);
         if (missingFields) return badRequest(res, missingFields);
 
-        const [users] = await db.query(
-            'select passwordHash from users where id = ? limit 1',
-            [req.user.id]
-        );
+        const [users] = await db.query('select passwordHash from users where id = ? limit 1', [
+            req.user.id,
+        ]);
         if (!users.length) return notFound(res, 'User not found');
 
         const validPassword = await bcrypt.compare(

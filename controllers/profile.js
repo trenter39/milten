@@ -1,12 +1,8 @@
 import db from '../config/db.js';
 import { queryCommentsByUserWithPagination } from './comments.js';
-import {
-    ok,
-    badRequest,
-    notFound,
-    internalServerError,
-} from '../utils/httpResponses.js';
+import { ok, badRequest, notFound, internalServerError } from '../utils/httpResponses.js';
 import { richTextToPlainText } from '../utils/sanitizeRichText.js';
+import { canViewProfileActivity, normalizeActivityVisibility } from '../utils/profileActivity.js';
 
 function parseProfileID(value) {
     if (!/^\d+$/.test(String(value))) return null;
@@ -17,7 +13,8 @@ function parseProfileID(value) {
 
 async function getPublicProfile(userID) {
     const [rows] = await db.query(
-        `select id, first_name, last_name, email, createdAt
+        `select id, first_name, last_name, email, createdAt,
+            privacy_settings
         from users
         where id = ? limit 1`,
         [userID]
@@ -32,6 +29,7 @@ async function getPublicProfile(userID) {
         lastName: user.last_name,
         email: user.email,
         createdAt: user.createdAt,
+        activityVisibility: normalizeActivityVisibility(user),
     };
 }
 
@@ -39,12 +37,22 @@ async function getProfilePageData(userID, req, sort) {
     const profile = await getPublicProfile(userID);
     if (!profile) return null;
 
-    const commentsResult = await queryCommentsByUserWithPagination({
-        userID,
-        page: req.query.comments_page,
-        pageSize: req.query.pageSize,
-        sort,
-    });
+    const isOwner = String(req.user?.id) === String(userID);
+    const commentsVisible = canViewProfileActivity(profile.activityVisibility, 'comments', isOwner);
+    const commentsResult = commentsVisible
+        ? await queryCommentsByUserWithPagination({
+              userID,
+              page: req.query.comments_page,
+              pageSize: req.query.pageSize,
+              sort,
+          })
+        : {
+              comments: [],
+              totalCount: 0,
+              page: 1,
+              pageSize: 10,
+              totalPages: 1,
+          };
 
     const comments = commentsResult.comments.map((comment) => ({
         ...comment,
@@ -82,20 +90,19 @@ export async function renderProfile(req, res) {
         const userID = parseProfileID(req.params.userID);
         if (!userID) return res.status(400).send('Invalid user ID');
 
-        const profileData = await getProfilePageData(userID, req);
-        if (!profileData) return res.status(404).send('User not found');
+        const profile = await getPublicProfile(userID);
+        if (!profile) return res.status(404).send('User not found');
 
         const isAuthenticated = !!req.user;
         const isAdmin = req.user?.role === 'admin';
 
         return res.render('profile', {
-            title: `${profileData.profile.firstName} ${profileData.profile.lastName} - Profile - Milten`,
+            title: `${profile.firstName} ${profile.lastName} - Profile - Milten`,
             isAuthenticated,
             isAdmin,
+            script: '<script type="module" src="/scripts/profileActivity.js"></script>',
             user: req.user || null,
-            profile: profileData.profile,
-            comments: profileData.comments,
-            pagination: profileData.pagination,
+            profile,
         });
     } catch (err) {
         console.error(err);

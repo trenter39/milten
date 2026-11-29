@@ -361,12 +361,19 @@ function showConfirmationModal({ title, desc, onConfirm }) {
         modal.id = 'modal-confirm';
         modal.className = 'modal-confirm-overlay';
         modal.innerHTML = `
-            <div class="modal-confirm-window">
-                <h2 class="modal-confirm-title"></h2>
-                <p class="modal-confirm-desc"></p>
+            <div
+                class="modal-confirm-window"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="modal-confirm-title"
+                aria-describedby="modal-confirm-desc"
+            >
+                <button class="modal-confirm-close" type="button" aria-label="Close dialog">&times;</button>
+                <h2 class="modal-confirm-title" id="modal-confirm-title"></h2>
+                <p class="modal-confirm-desc" id="modal-confirm-desc"></p>
                 <div class="modal-confirm-actions">
-                    <button class="modal-cancel-btn">Cancel</button>
-                    <button class="modal-delete-btn">Delete</button>
+                    <button class="modal-cancel-btn" type="button">Cancel</button>
+                    <button class="modal-delete-btn" type="button">Delete</button>
                 </div>
             </div>
         `;
@@ -375,16 +382,20 @@ function showConfirmationModal({ title, desc, onConfirm }) {
     }
 
     const modal = document.getElementById('modal-confirm');
+    const modalOpener = document.activeElement;
     modal.querySelector('.modal-confirm-title').textContent = title;
     modal.querySelector('.modal-confirm-desc').textContent = desc;
     modal.style.display = 'flex';
     const cancelBtn = modal.querySelector('.modal-cancel-btn');
+    const closeBtn = modal.querySelector('.modal-confirm-close');
     const deleteBtn = modal.querySelector('.modal-delete-btn');
 
     function cleanup() {
         modal.style.display = 'none';
         cancelBtn.removeEventListener('click', onCancel);
+        closeBtn.removeEventListener('click', onCancel);
         deleteBtn.removeEventListener('click', onConfirmClick);
+        modalOpener?.focus();
     }
     function onCancel() {
         cleanup();
@@ -394,7 +405,9 @@ function showConfirmationModal({ title, desc, onConfirm }) {
         cleanup();
     }
     cancelBtn.addEventListener('click', onCancel);
+    closeBtn.addEventListener('click', onCancel);
     deleteBtn.addEventListener('click', onConfirmClick);
+    closeBtn.focus();
 }
 
 function deleteComment(block) {

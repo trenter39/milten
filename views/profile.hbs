@@ -19,69 +19,140 @@
     </div>
 </section>
 
-<h2 class='page-header profile-comments-title'>{{ profile.firstName }}'s Comments</h2>
-
-{{#if comments.length}}
-    <div class='comments-list'>
-        {{#each comments}}
-            <div class='comment-row'>
-                <div class='comment-preview'>- '{{ this.preview }}'</div>
-                <div class='comment-post-header'>
-                    <a class='comment-post-title' href='/post/{{ this.postID }}'>
-                        {{ this.postTitle }}
-                    </a>
-                    <div class='comment-time' data-time='{{ this.createdAt }}'>
-                        {{formatDate this.createdAt}}
+{{#if (or profile.activityVisibility.likes (or profile.activityVisibility.comments profile.activityVisibility.bookmarks))}}
+    <section id='profile-activity' class='profile-activity' data-user-id='{{ profile.id }}'>
+        <div class='account-activity-toolbar'>
+            <div class='activity-tabs' role='tablist' aria-label='{{ profile.firstName }} activity'>
+                {{#if profile.activityVisibility.likes}}
+                    <button
+                        id='profile-activity-tab-likes'
+                        class='activity-tab'
+                        type='button'
+                        role='tab'
+                        aria-label='Likes'
+                        aria-controls='profile-activity-panel'
+                        aria-selected='true'
+                        data-activity-tab='likes'
+                    >
+                        <img src='/icons/heart-filled.svg' alt='' aria-hidden='true' />
+                    </button>
+                {{/if}}
+                {{#if profile.activityVisibility.comments}}
+                    <button
+                        id='profile-activity-tab-comments'
+                        class='activity-tab'
+                        type='button'
+                        role='tab'
+                        aria-label='Comments'
+                        aria-controls='profile-activity-panel'
+                        {{#unless profile.activityVisibility.likes}}
+                            aria-selected='true'
+                        {{else}}
+                            aria-selected='false'
+                        {{/unless}}
+                        data-activity-tab='comments'
+                    >
+                        <img src='/icons/comment-unfilled.svg' alt='' aria-hidden='true' />
+                    </button>
+                {{/if}}
+                {{#if profile.activityVisibility.bookmarks}}
+                    <button
+                        id='profile-activity-tab-bookmarks'
+                        class='activity-tab'
+                        type='button'
+                        role='tab'
+                        aria-label='Bookmarks'
+                        aria-controls='profile-activity-panel'
+                        {{#unless (or profile.activityVisibility.likes profile.activityVisibility.comments)}}
+                            aria-selected='true'
+                        {{else}}
+                            aria-selected='false'
+                        {{/unless}}
+                        data-activity-tab='bookmarks'
+                    >
+                        <img src='/icons/bookmark-unfilled.svg' alt='' aria-hidden='true' />
+                    </button>
+                {{/if}}
+            </div>
+            <div class='activity-sort-label'>
+                <span>Sort:</span>
+                <div class='activity-sort-control'>
+                    <button
+                        id='profile-activity-sort-trigger'
+                        class='activity-sort-trigger'
+                        data-activity-sort-trigger
+                        type='button'
+                        aria-label='Sort activity'
+                        aria-haspopup='menu'
+                        aria-expanded='false'
+                        aria-controls='profile-activity-sort-options'
+                    >
+                        <span id='profile-activity-sort-label' data-activity-sort-label>
+                            Newest
+                        </span>
+                        <span class='activity-sort-chevron' aria-hidden='true'></span>
+                    </button>
+                    <div
+                        id='profile-activity-sort-options'
+                        class='activity-sort-options'
+                        data-activity-sort-options
+                        role='menu'
+                        aria-label='Sort order'
+                        hidden
+                    >
+                        <button
+                            class='activity-sort-option'
+                            type='button'
+                            role='menuitemradio'
+                            aria-checked='true'
+                            data-sort-option='newest'
+                        >
+                            Newest
+                        </button>
+                        <button
+                            class='activity-sort-option'
+                            type='button'
+                            role='menuitemradio'
+                            aria-checked='false'
+                            data-sort-option='oldest'
+                        >
+                            Oldest
+                        </button>
                     </div>
                 </div>
             </div>
-        {{/each}}
-    </div>
-{{else}}
-    <p class='no-comments-profile'>This user hasn't written any comments yet.</p>
-{{/if}}
-
-{{#if pagination}}
-    {{#if (gt pagination.totalPages 1)}}
-        <div id='pagination' style='margin-top: 0;'>
-            {{#if (gt pagination.page 1)}}
-                <a
-                    class='pagination-link'
-                    href='/profile/{{ profile.id }}?comments_page={{subtract pagination.page 1}}'
-                >
-                    Previous
-                </a>
-            {{/if}}
-
-            {{#each (paginationPages pagination.page pagination.totalPages)}}
-                {{#if (eq this '...')}}
-                    <span class='pagination-ellipsis'>
-                        {{ this }}
-                    </span>
-                {{else}}
-                    {{#if (eq this ../pagination.page)}}
-                        <span class='pagination-current'>
-                            {{ this }}
-                        </span>
-                    {{else}}
-                        <a
-                            class='pagination-link'
-                            href='/profile/{{ ../profile.id }}?comments_page={{ this }}'
-                        >
-                            {{ this }}
-                        </a>
-                    {{/if}}
-                {{/if}}
-            {{/each}}
-
-            {{#if (lt pagination.page pagination.totalPages)}}
-                <a
-                    class='pagination-link'
-                    href='/profile/{{ profile.id }}?comments_page={{add pagination.page 1}}'
-                >
-                    Next
-                </a>
-            {{/if}}
         </div>
-    {{/if}}
+        <div
+            id='profile-activity-panel'
+            data-activity-panel
+            role='tabpanel'
+            aria-labelledby='profile-activity-tab-likes'
+            tabindex='0'
+        >
+            <p
+                id='profile-activity-status'
+                class='activity-status'
+                data-activity-status
+                role='status'
+            >
+                Loading activity...
+            </p>
+            <div
+                id='profile-activity-list'
+                class='comments-list'
+                data-activity-list
+                aria-live='polite'
+            ></div>
+            <button
+                id='profile-activity-show-more'
+                class='activity-show-more create-post-button'
+                data-activity-show-more
+                type='button'
+                aria-controls='profile-activity-list'
+                hidden
+            >
+                Show more
+            </button>
+        </div>
+    </section>
 {{/if}}

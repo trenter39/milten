@@ -13,7 +13,7 @@ services:
       - DB_NAME=milten
       - DB_USER=root
       - DB_PASSWORD=password
-      - NODE_ENV=production
+      - NODE_ENV=${NODE_ENV:-development}
       - JWT_SECRET=jwt_secret
       - JWT_EXPIRES_IN=1d
     depends_on:

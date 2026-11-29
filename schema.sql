@@ -51,6 +51,7 @@ CREATE TABLE `users` (
   `first_name` varchar(150) NOT NULL,
   `last_name` varchar(150) NOT NULL,
   `role` enum('user','admin') DEFAULT NULL,
+  `privacy_settings` json NOT NULL DEFAULT (JSON_OBJECT('show_likes', 1, 'show_comments', 1, 'show_bookmarks', 1)),
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

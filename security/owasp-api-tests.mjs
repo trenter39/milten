@@ -3,7 +3,6 @@ import jwt from 'jsonwebtoken';
 
 const baseUrl = process.env.BASE_URL || 'http://localhost:8080';
 const jwtSecret = process.env.JWT_SECRET || 'jwt_secret';
-const userId = 1001;
 const targetUserId = 1002;
 
 function authCookie(id) {
@@ -24,16 +23,79 @@ async function assertNoStackTrace(response, description) {
     return body;
 }
 
-async function testBola() {
-    const response = await request(`/api/users/${targetUserId}/likes`, {
-        headers: { Cookie: authCookie(userId) },
+async function testPublicProfileActivity() {
+    const profileResponse = await request(`/api/users/${targetUserId}`);
+    assert.equal(profileResponse.status, 200, `Profile returned ${profileResponse.status}`);
+    const profileBody = await profileResponse.json();
+    const originalVisibility = profileBody.profile.activityVisibility;
+
+    async function updateVisibility(visibility) {
+        const response = await request('/api/auth/me/activity-visibility', {
+            method: 'PATCH',
+            headers: {
+                Cookie: authCookie(targetUserId),
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(visibility),
+        });
+        assert.equal(response.status, 200, `Visibility update returned ${response.status}`);
+    }
+
+    try {
+        await updateVisibility({ likes: true, comments: true, bookmarks: true });
+        for (const [activity, path] of [
+            ['likes', `/api/users/${targetUserId}/likes`],
+            ['bookmarks', `/api/users/${targetUserId}/bookmarks`],
+        ]) {
+            const response = await request(path);
+            assert.equal(response.status, 200, `Public ${activity} returned ${response.status}`);
+
+            const body = await response.json();
+            assert.ok(Array.isArray(body[activity]), `Public ${activity} response lacks a list`);
+            assert.ok(body.pagination, `Public ${activity} response lacks pagination`);
+        }
+
+        await updateVisibility({ likes: false, comments: true, bookmarks: true });
+        const hiddenLikes = await request(`/api/users/${targetUserId}/likes`);
+        assert.equal(hiddenLikes.status, 403, 'Hidden likes remained publicly accessible');
+        const visibleBookmarks = await request(`/api/users/${targetUserId}/bookmarks`);
+        assert.equal(visibleBookmarks.status, 200, 'Visible bookmarks were not public');
+
+        await updateVisibility({ likes: false, comments: false, bookmarks: false });
+        const hiddenProfileActivity = await request(`/api/users/${targetUserId}`);
+        assert.equal(hiddenProfileActivity.status, 200);
+        const hiddenProfileBody = await hiddenProfileActivity.json();
+        assert.deepEqual(hiddenProfileBody.comments, [], 'Hidden comments were returned');
+        for (const activity of ['likes', 'bookmarks']) {
+            const response = await request(`/api/users/${targetUserId}/${activity}`);
+            assert.equal(response.status, 403, `Global hide did not block ${activity}`);
+        }
+    } finally {
+        await updateVisibility({
+            likes: originalVisibility.likes,
+            comments: originalVisibility.comments,
+            bookmarks: originalVisibility.bookmarks,
+        });
+    }
+}
+
+async function testActivityVisibilityRequiresAuthentication() {
+    const response = await request('/api/auth/me/activity-visibility', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            likes: false,
+            comments: false,
+            bookmarks: false,
+        }),
     });
 
-    assert.ok(
-        response.status === 401 || response.status === 403,
-        `BOLA: expected 401/403, received ${response.status}`
+    assert.equal(
+        response.status,
+        401,
+        `Unauthenticated visibility update returned ${response.status}`
     );
-    await assertNoStackTrace(response, 'BOLA response');
+    await assertNoStackTrace(response, 'Activity visibility response');
 }
 
 async function testInjectionAndBoundaries() {
@@ -75,7 +137,10 @@ async function testRateLimit() {
     assert.ok(rateLimited, '100+ login requests did not produce HTTP 429');
 }
 
-await testBola();
+await testPublicProfileActivity();
+await testActivityVisibilityRequiresAuthentication();
 await testInjectionAndBoundaries();
 await testRateLimit();
-console.log('OWASP API threat checks passed: BOLA, injection, and rate limiting');
+console.log(
+    'OWASP API checks passed: public profile activity, private settings, injection, and rate limiting'
+);

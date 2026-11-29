@@ -40,7 +40,7 @@ DB_USER=root
 DB_PASSWORD=password
 JWT_SECRET=jwt_secret
 JWT_EXPIRES_IN=1d
-NODE_ENV=production
+NODE_ENV=development
 ```
 
 6. Start the server via **node**:

@@ -248,6 +248,44 @@
                 }
             }
         },
+        "/api/auth/me/activity-visibility": {
+            "patch": {
+                "tags": ["Authentication"],
+                "summary": "Update the current user's profile activity visibility",
+                "operationId": "updateActivityVisibility",
+                "security": [{ "cookieAuth": [] }],
+                "requestBody": {
+                    "$ref": "#/components/requestBodies/ActivityVisibilityUpdate"
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated activity visibility settings",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ActivityVisibilityResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/InvalidToken"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/UserNotFound"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalServerError"
+                    }
+                }
+            }
+        },
         "/api/auth/me/password": {
             "patch": {
                 "tags": ["Authentication"],
@@ -868,7 +906,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Public profile and the user's comments",
+                        "description": "Public profile, activity visibility settings, and visible comments. Hidden comments are returned as an empty list.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -899,7 +937,6 @@
                 "tags": ["Users", "Engagement"],
                 "summary": "List posts liked by a user",
                 "operationId": "getLikesByUser",
-                "security": [{ "cookieAuth": [] }],
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/LikesPage"
@@ -913,7 +950,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Paginated liked posts",
+                        "description": "Paginated liked posts when the user shares profile activity",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -928,11 +965,15 @@
                     "404": {
                         "$ref": "#/components/responses/UserNotFound"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/Unauthorized"
-                    },
                     "403": {
-                        "$ref": "#/components/responses/InvalidToken"
+                        "description": "The user has hidden likes or all profile activity",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalServerError"
@@ -950,7 +991,6 @@
                 "tags": ["Users", "Engagement"],
                 "summary": "List posts bookmarked by a user",
                 "operationId": "getBookmarksByUser",
-                "security": [{ "cookieAuth": [] }],
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/BookmarksPage"
@@ -964,7 +1004,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Paginated bookmarked posts",
+                        "description": "Paginated bookmarked posts when the user shares profile activity",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -979,11 +1019,15 @@
                     "404": {
                         "$ref": "#/components/responses/UserNotFound"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/Unauthorized"
-                    },
                     "403": {
-                        "$ref": "#/components/responses/InvalidToken"
+                        "description": "The user has hidden bookmarks or all profile activity",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalServerError"
@@ -1148,6 +1192,22 @@
                     }
                 }
             },
+            "ActivityVisibilityUpdate": {
+                "type": "object",
+                "required": ["likes", "comments", "bookmarks"],
+                "properties": {
+                    "likes": {
+                        "type": "boolean"
+                    },
+                    "comments": {
+                        "type": "boolean"
+                    },
+                    "bookmarks": {
+                        "type": "boolean"
+                    }
+                },
+                "additionalProperties": false
+            },
             "PasswordUpdateRequest": {
                 "required": true,
                 "content": {
@@ -1266,6 +1326,16 @@
                     }
                 }
             },
+            "ActivityVisibilityUpdate": {
+                "required": true,
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ActivityVisibilityUpdate"
+                        }
+                    }
+                }
+            },
             "PreviousPasswordRequest": {
                 "type": "object",
                 "required": ["previousPassword"],
@@ -1344,11 +1414,14 @@
                     },
                     {
                         "type": "object",
-                        "required": ["createdAt"],
+                        "required": ["createdAt", "activityVisibility"],
                         "properties": {
                             "createdAt": {
                                 "type": "string",
                                 "format": "date-time"
+                            },
+                            "activityVisibility": {
+                                "$ref": "#/components/schemas/ActivityVisibility"
                             }
                         }
                     }
@@ -1480,7 +1553,14 @@
             },
             "Profile": {
                 "type": "object",
-                "required": ["id", "firstName", "lastName", "email", "createdAt"],
+                "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "createdAt",
+                    "activityVisibility"
+                ],
                 "properties": {
                     "id": {
                         "type": "integer",
@@ -1499,6 +1579,37 @@
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "activityVisibility": {
+                        "$ref": "#/components/schemas/ActivityVisibility"
+                    }
+                }
+            },
+            "ActivityVisibility": {
+                "type": "object",
+                "required": ["activity", "likes", "comments", "bookmarks"],
+                "properties": {
+                    "activity": {
+                        "type": "boolean",
+                        "description": "True only when likes, comments, and bookmarks are all visible."
+                    },
+                    "likes": {
+                        "type": "boolean"
+                    },
+                    "comments": {
+                        "type": "boolean"
+                    },
+                    "bookmarks": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ActivityVisibilityResponse": {
+                "type": "object",
+                "required": ["activityVisibility"],
+                "properties": {
+                    "activityVisibility": {
+                        "$ref": "#/components/schemas/ActivityVisibility"
                     }
                 }
             },

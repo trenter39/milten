@@ -3,9 +3,11 @@ import {
     validateID,
     ok,
     badRequest,
+    forbidden,
     notFound,
     internalServerError,
 } from '../utils/httpResponses.js';
+import { canViewProfileActivity, getActivityVisibility } from '../utils/profileActivity.js';
 
 async function getValidatedPostID(req, res) {
     const postID = validateID(req.params.postID);
@@ -66,8 +68,12 @@ export async function getBookmarksByUser(req, res) {
         const userID = validateID(req.params.userID);
         if (!userID) return badRequest(res, 'Invalid user ID');
 
-        const [users] = await db.query('select 1 from users where id = ?', [userID]);
-        if (!users.length) return notFound(res, 'User not found');
+        const visibility = await getActivityVisibility(userID);
+        if (!visibility) return notFound(res, 'User not found');
+        const isOwner = String(req.user?.id) === String(userID);
+        if (!canViewProfileActivity(visibility, 'bookmarks', isOwner)) {
+            return forbidden(res, 'This user does not share their bookmarks.');
+        }
 
         const result = await queryBookmarksByUserWithPagination({
             userID,

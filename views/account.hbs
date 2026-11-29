@@ -19,7 +19,7 @@
     </div>
 </section>
 
-<section id='account-activity' data-user-id='{{ profile.id }}'>
+<section id='account-activity' data-user-id='{{ profile.id }}' data-activity-owner='true'>
     <div class='account-activity-toolbar'>
         <div class='activity-tabs' role='tablist' aria-label='Your activity'>
             <button
@@ -65,18 +65,20 @@
                 <button
                     id='account-activity-sort-trigger'
                     class='activity-sort-trigger'
+                    data-activity-sort-trigger
                     type='button'
                     aria-label='Sort activity'
                     aria-haspopup='menu'
                     aria-expanded='false'
                     aria-controls='account-activity-sort-options'
                 >
-                    <span id='account-activity-sort-label'>Newest</span>
+                    <span id='account-activity-sort-label' data-activity-sort-label>Newest</span>
                     <span class='activity-sort-chevron' aria-hidden='true'></span>
                 </button>
                 <div
                     id='account-activity-sort-options'
                     class='activity-sort-options'
+                    data-activity-sort-options
                     role='menu'
                     aria-label='Sort order'
                     hidden
@@ -105,17 +107,20 @@
     </div>
     <div
         id='account-activity-panel'
+        data-activity-panel
         role='tabpanel'
         aria-labelledby='activity-tab-comments'
         tabindex='0'
     >
-        <p id='account-activity-status' class='activity-status' role='status'>
+        <p id='account-activity-status' class='activity-status' data-activity-status role='status'>
             Loading activity...
         </p>
-        <div id='account-activity-list' class='comments-list' aria-live='polite'></div>
+        <div id='account-activity-list' class='comments-list' data-activity-list aria-live='polite'
+        ></div>
         <button
             id='account-activity-show-more'
             class='activity-show-more create-post-button'
+            data-activity-show-more
             type='button'
             aria-controls='account-activity-list'
             hidden
@@ -135,31 +140,176 @@
 >
     <div class='account-action-row'>
         <div>
-            <h3>Edit profile</h3>
+            <h3>Edit profile info</h3>
             <p>Update your personal information</p>
         </div>
-        <button id='account-edit-profile' class='primary' type='button'>Edit</button>
+        <button
+            id='account-edit-profile'
+            class='interaction-button'
+            type='button'
+            aria-label='Edit profile info'
+        >
+            <img src='/icons/edit_account.svg' alt='' aria-hidden='true' />
+        </button>
+    </div>
+    <div class='account-action-row'>
+        <div>
+            <h3>Activity visibility</h3>
+            <p>Choose which activity people can see on your profile</p>
+        </div>
+        <button
+            id='account-activity-visibility'
+            class='interaction-button'
+            type='button'
+            aria-label='Activity visibility'
+            aria-haspopup='dialog'
+            aria-controls='activity-visibility-modal'
+        >
+            <img src='/icons/visibility.svg' alt='' aria-hidden='true' />
+        </button>
     </div>
     <div class='account-action-row'>
         <div>
             <h3>Change password</h3>
             <p>Update your password to keep your account secure</p>
         </div>
-        <button id='account-change-password' class='primary' type='button'>Change</button>
+        <button
+            id='account-change-password'
+            class='interaction-button'
+            type='button'
+            aria-label='Change password'
+        >
+            <img src='/icons/change_password.svg' alt='' aria-hidden='true' />
+        </button>
     </div>
+</section>
+
+<dialog
+    id='activity-visibility-modal'
+    class='activity-visibility-modal'
+    aria-labelledby='activity-visibility-title'
+    aria-describedby='activity-visibility-description'
+>
+    <form id='activity-visibility-form' class='activity-visibility-form'>
+        <div class='activity-visibility-header'>
+            <h2 id='activity-visibility-title'>Show activity status</h2>
+            <button
+                class='activity-visibility-close'
+                type='button'
+                aria-label='Close activity settings'
+                data-activity-visibility-close
+                autofocus
+            >
+                &times;
+            </button>
+        </div>
+        <p id='activity-visibility-description' class='activity-visibility-description'>
+            Choose which activity people can see on your profile
+        </p>
+        <div class='activity-visibility-options'>
+            <label class='activity-visibility-option activity-visibility-option-all'>
+                <span class='activity-visibility-option-copy'>
+                    <span class='activity-visibility-option-title'>All activity</span>
+                    <span class='activity-visibility-option-description'>
+                        Turn everything on or off at once
+                    </span>
+                </span>
+                <input
+                    id='activity-visibility-all'
+                    class='activity-visibility-switch'
+                    type='checkbox'
+                    name='activity'
+                    role='switch'
+                    {{#if profile.activityVisibility.activity}}
+                        checked
+                    {{/if}}
+                />
+            </label>
+            <label class='activity-visibility-option'>
+                <span class='activity-visibility-option-copy'>
+                    <span class='activity-visibility-option-title'>Likes</span>
+                    <span class='activity-visibility-option-description'>Posts you like</span>
+                </span>
+                <input
+                    class='activity-visibility-switch'
+                    type='checkbox'
+                    name='likes'
+                    role='switch'
+                    {{#if profile.activityVisibility.likes}}
+                        checked
+                    {{/if}}
+                />
+            </label>
+            <label class='activity-visibility-option'>
+                <span class='activity-visibility-option-copy'>
+                    <span class='activity-visibility-option-title'>Comments</span>
+                    <span class='activity-visibility-option-description'>Comments you write</span>
+                </span>
+                <input
+                    class='activity-visibility-switch'
+                    type='checkbox'
+                    name='comments'
+                    role='switch'
+                    {{#if profile.activityVisibility.comments}}
+                        checked
+                    {{/if}}
+                />
+            </label>
+            <label class='activity-visibility-option'>
+                <span class='activity-visibility-option-copy'>
+                    <span class='activity-visibility-option-title'>Bookmarks</span>
+                    <span class='activity-visibility-option-description'>Posts you save</span>
+                </span>
+                <input
+                    class='activity-visibility-switch'
+                    type='checkbox'
+                    name='bookmarks'
+                    role='switch'
+                    {{#if profile.activityVisibility.bookmarks}}
+                        checked
+                    {{/if}}
+                />
+            </label>
+        </div>
+        <p
+            id='activity-visibility-status'
+            class='activity-visibility-status'
+            role='alert'
+            aria-live='polite'
+            hidden
+        ></p>
+        <div class='activity-visibility-actions'>
+            <button class='activity-visibility-cancel' type='button' data-activity-visibility-close>
+                Cancel
+            </button>
+            <button class='activity-visibility-save' type='submit'>Save changes</button>
+        </div>
+    </form>
+</dialog>
+
+<section class='profile-card account-actions account-actions-secondary'>
     <div class='account-action-row'>
         <div>
             <h3>Sign out</h3>
             <p>Log out of your current session on this device</p>
         </div>
-        <button id='account-logout' class='primary' type='button'>Sign out</button>
+        <button id='account-logout' class='interaction-button' type='button' aria-label='Sign out'>
+            <img src='/icons/sign%20out.svg' alt='' aria-hidden='true' />
+        </button>
     </div>
-    <div class='account-action-row'>
+    <div class='account-action-row delete-action'>
         <div>
             <h3>Delete account</h3>
             <p>Remove your account and all associated data</p>
         </div>
-        <button id='account-delete' class='danger' type='button'>Delete</button>
+        <button
+            id='account-delete'
+            class='interaction-button'
+            type='button'
+            aria-label='Delete account'
+        >
+            <img src='/icons/delete_account.svg' alt='' aria-hidden='true' />
+        </button>
     </div>
 </section>
 
@@ -169,7 +319,16 @@
         role='dialog'
         aria-modal='true'
         aria-labelledby='account-modal-title'
+        aria-describedby='account-modal-desc'
     >
+        <button
+            id='account-modal-close'
+            class='modal-confirm-close'
+            type='button'
+            aria-label='Close dialog'
+        >
+            &times;
+        </button>
         <h2 id='account-modal-title' class='modal-confirm-title'></h2>
         <p id='account-modal-desc' class='modal-confirm-desc'></p>
         <div id='account-modal-body'></div>

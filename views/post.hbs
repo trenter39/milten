@@ -12,7 +12,7 @@
         </a>
         <button
             id='delete-post-button'
-            class='post-management-button'
+            class='post-management-button delete-action'
             type='button'
             aria-label='Delete post'
         >
@@ -38,7 +38,7 @@
         <img src='/icons/heart-unfilled.svg' alt='' aria-hidden='true' />
     </button>
     <button id='share-button' class='interaction-button' type='button' aria-label='Copy post link'>
-        <img src='/icons/share.svg' alt='' aria-hidden='true' />
+        <img src='/icons/link.svg' alt='' aria-hidden='true' />
     </button>
     <button
         id='bookmark-button'
@@ -143,44 +143,52 @@
     {{#if pagination}}
         {{#if (gt pagination.totalPages 1)}}
             <div id='pagination'>
-                {{#if (gt pagination.page 1)}}
-                    <a
-                        class='pagination-link'
-                        href='/post/{{ post.id }}?comments_page={{subtract pagination.page 1}}'
-                    >
-                        Previous
-                    </a>
-                {{/if}}
+                <div class='pagination-previous'>
+                    {{#if (gt pagination.page 1)}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/post/{{ post.id }}?comments_page={{subtract pagination.page 1}}'
+                            aria-label='Previous page of comments'
+                        >
+                            <img src='/icons/arrow-previous.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{/if}}
+                </div>
 
-                {{#each (paginationPages pagination.page pagination.totalPages)}}
-                    {{#if (eq this '...')}}
-                        <span class='pagination-ellipsis'>
-                            {{ this }}
-                        </span>
-                    {{else}}
-                        {{#if (eq this ../pagination.page)}}
-                            <span class='pagination-current'>
+                <div class='pagination-pages'>
+                    {{#each (paginationPages pagination.page pagination.totalPages)}}
+                        {{#if (eq this '...')}}
+                            <span class='pagination-ellipsis'>
                                 {{ this }}
                             </span>
                         {{else}}
-                            <a
-                                class='pagination-link'
-                                href='/post/{{ ../post.id }}?comments_page={{ this }}'
-                            >
-                                {{ this }}
-                            </a>
+                            {{#if (eq this ../pagination.page)}}
+                                <span class='pagination-current'>
+                                    {{ this }}
+                                </span>
+                            {{else}}
+                                <a
+                                    class='pagination-link'
+                                    href='/post/{{ ../post.id }}?comments_page={{ this }}'
+                                >
+                                    {{ this }}
+                                </a>
+                            {{/if}}
                         {{/if}}
-                    {{/if}}
-                {{/each}}
+                    {{/each}}
+                </div>
 
-                {{#if (lt pagination.page pagination.totalPages)}}
-                    <a
-                        class='pagination-link'
-                        href='/post/{{ post.id }}?comments_page={{add pagination.page 1}}'
-                    >
-                        Next
-                    </a>
-                {{/if}}
+                <div class='pagination-next'>
+                    {{#if (lt pagination.page pagination.totalPages)}}
+                        <a
+                            class='pagination-link pagination-arrow-link'
+                            href='/post/{{ post.id }}?comments_page={{add pagination.page 1}}'
+                            aria-label='Next page of comments'
+                        >
+                            <img src='/icons/arrow-next.svg' alt='' aria-hidden='true' />
+                        </a>
+                    {{/if}}
+                </div>
             </div>
         {{/if}}
     {{/if}}
